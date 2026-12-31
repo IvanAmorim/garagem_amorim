@@ -5,6 +5,14 @@ import { auth } from "@/auth"
 import { startOfMonth, endOfMonth } from "date-fns"
 import type { DashboardStats } from "@/types"
 
+// Mexer no material ou na mão de obra altera o orçamento e não a manutenção,
+// por isso a última atividade é a mais recente das duas datas.
+function lastWorkedOn<T extends { updatedAt: Date; quote: { updatedAt: Date } | null }>(records: T[]): T[] {
+  const activity = (record: T) =>
+    Math.max(record.updatedAt.getTime(), record.quote?.updatedAt.getTime() ?? 0)
+  return [...records].sort((a, b) => activity(b) - activity(a))
+}
+
 export async function getDashboardStats(): Promise<DashboardStats> {
   const session = await auth()
   if (!session) throw new Error("Não autenticado")
@@ -52,13 +60,11 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     }),
     db.maintenanceRecord.findMany({
       where: { status: "OPEN" },
-      take: 8,
-      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
       include: {
         customer: { select: { id: true, name: true } },
         vehicle: { select: { id: true, plate: true, brand: true, model: true } },
         technician: { select: { id: true, name: true } },
-        quote: { select: { id: true, number: true } },
+        quote: { select: { id: true, number: true, updatedAt: true } },
       },
     }),
   ])
@@ -87,6 +93,6 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     lowStockItems,
     outOfStockItems,
     monthlyTotal,
-    recentMaintenance: recentMaintenance as never,
+    recentMaintenance: lastWorkedOn(recentMaintenance).slice(0, 8) as never,
   }
 }

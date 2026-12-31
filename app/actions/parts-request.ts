@@ -11,9 +11,15 @@ async function requireAuth() {
   if (!session) throw new Error("Não autenticado")
 }
 
-function revalidatePartsRequest() {
+// Mexer no pedido de peças conta como atividade na manutenção.
+async function touchMaintenance(maintenanceRecordId: string) {
+  await db.maintenanceRecord.update({
+    where: { id: maintenanceRecordId },
+    data: { updatedAt: new Date() },
+  })
   revalidatePath("/pedido-pecas")
   revalidatePath("/manutencoes", "layout")
+  revalidatePath("/dashboard")
 }
 
 export async function addPartsRequestItems(
@@ -33,7 +39,7 @@ export async function addPartsRequestItems(
   await db.partsRequestItem.createMany({
     data: parsed.data.map((item) => ({ ...item, maintenanceRecordId })),
   })
-  revalidatePartsRequest()
+  await touchMaintenance(maintenanceRecordId)
   return { success: true, data: undefined }
 }
 
@@ -42,15 +48,18 @@ export async function setPartsRequestItemPurchased(
   purchased: boolean
 ): Promise<ActionResult> {
   await requireAuth()
-  await db.partsRequestItem.update({ where: { id }, data: { purchased: purchased === true } })
-  revalidatePartsRequest()
+  const item = await db.partsRequestItem.update({
+    where: { id },
+    data: { purchased: purchased === true },
+  })
+  await touchMaintenance(item.maintenanceRecordId)
   return { success: true, data: undefined }
 }
 
 export async function removePartsRequestItem(id: string): Promise<ActionResult> {
   await requireAuth()
-  await db.partsRequestItem.delete({ where: { id } })
-  revalidatePartsRequest()
+  const item = await db.partsRequestItem.delete({ where: { id } })
+  await touchMaintenance(item.maintenanceRecordId)
   return { success: true, data: undefined }
 }
 
