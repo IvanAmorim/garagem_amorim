@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { maintenanceSchema, type MaintenanceInput } from "@/lib/validations"
@@ -22,7 +23,10 @@ import { PartsList, type NewPart, type PartsListItem } from "@/components/pecas/
 import {
   MAINTENANCE_TYPES,
   MAINTENANCE_TYPE_INFO,
+  buildDescription,
   defaultNextServiceDate,
+  detectComponents,
+  preselectedComponents,
   isRecurringService,
   type MaintenanceTypeValue,
 } from "@/lib/maintenance"
@@ -83,6 +87,10 @@ export function MaintenanceForm({
   const [selectedType, setSelectedType] = useState<MaintenanceTypeValue | "">(
     initialData?.type ?? ""
   )
+  const [components, setComponents] = useState<string[]>(() =>
+    detectComponents(initialData?.type ?? "", initialData?.description ?? "")
+  )
+  const [componentsTouched, setComponentsTouched] = useState(false)
   // Lista de peças da manutenção nova; depois de criada é gerida no servidor.
   const [parts, setParts] = useState<PartsListItem[]>([])
   const [nextEdited, setNextEdited] = useState({
@@ -155,14 +163,39 @@ export function MaintenanceForm({
   const addParts = (added: NewPart[]) =>
     setParts((list) => [...list, ...added.map((part) => ({ ...part, key: randomId() }))])
 
+  // A descrição começa pelo texto gerado a partir das marcações; o que se
+  // escrever a seguir mantém-se. Se o início foi alterado à mão, não se mexe.
+  const applyComponents = (type: MaintenanceTypeValue, selected: string[]) => {
+    const previous = buildDescription(selectedType, components)
+    const current = getValues("description") ?? ""
+    if (current.startsWith(previous)) {
+      const typed = current.slice(previous.length).trim()
+      setValue("description", [buildDescription(type, selected), typed].filter(Boolean).join(" "), {
+        shouldValidate: !!errors.description,
+      })
+    }
+    setComponents(selected)
+  }
+
   const selectType = (type: MaintenanceTypeValue) => {
-    const current = getValues("description")?.trim() ?? ""
-    const isTemplate = MAINTENANCE_TYPES.some((t) => MAINTENANCE_TYPE_INFO[t].template === current)
-    // Só substitui a descrição se estiver vazia ou ainda for o texto de outro tipo.
-    if (!current || isTemplate) setValue("description", MAINTENANCE_TYPE_INFO[type].template)
+    applyComponents(type, preselectedComponents(type))
     setValue("type", type)
     setSelectedType(type)
   }
+
+  const toggleComponent = (text: string) => {
+    if (!selectedType) return
+    setComponentsTouched(true)
+    applyComponents(
+      selectedType,
+      components.includes(text) ? components.filter((c) => c !== text) : [...components, text]
+    )
+  }
+
+  const typeComponents = selectedType ? MAINTENANCE_TYPE_INFO[selectedType].components : []
+  const generatedDescription = buildDescription(selectedType, components)
+  const descriptionDetached =
+    componentsTouched && !!generatedDescription && !(watch("description") ?? "").startsWith(generatedDescription)
 
   const onSubmit = (data: MaintenanceInput) => {
     startTransition(async () => {
@@ -261,13 +294,12 @@ export function MaintenanceForm({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="mileage">{usage.currentLabel}{recurring ? " *" : ""}</Label>
+              <Label htmlFor="mileage">{usage.currentLabel}</Label>
               <Input id="mileage" type="number" min="0" placeholder={usage.unit} {...register("mileage")} />
-              {lastMileage != null && (
-                <p className="text-xs text-muted-foreground">
-                  Último registo: {formatUsage(lastMileage, selectedVehicle?.kind)}
-                </p>
-              )}
+              <p className="text-xs text-muted-foreground">
+                {lastMileage != null ? `Último registo: ${formatUsage(lastMileage, selectedVehicle?.kind)}. ` : ""}
+                Pode ficar para a folha de serviço.
+              </p>
               {errors.mileage && <p className="text-xs text-destructive">{errors.mileage.message}</p>}
             </div>
 
@@ -293,12 +325,38 @@ export function MaintenanceForm({
 
             <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="description">Descrição do Serviço *</Label>
+              {typeComponents.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 rounded-md border p-3">
+                  {typeComponents.map(({ text }) => (
+                    <label key={text} className="flex items-start gap-2 text-sm cursor-pointer">
+                      <Checkbox
+                        checked={components.includes(text)}
+                        onCheckedChange={() => toggleComponent(text)}
+                        className="mt-0.5"
+                      />
+                      <span className="first-letter:uppercase">{text}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
               <Textarea
                 id="description"
                 rows={4}
                 placeholder="Descreva o trabalho realizado, peças substituídas, etc."
                 {...register("description")}
               />
+              {descriptionDetached && (
+                <p className="text-xs text-muted-foreground">
+                  A descrição foi alterada à mão e já não acompanha as marcações.{" "}
+                  <button
+                    type="button"
+                    className="text-primary hover:underline"
+                    onClick={() => setValue("description", generatedDescription, { shouldValidate: true })}
+                  >
+                    Reescrever a partir das marcações
+                  </button>
+                </p>
+              )}
               {errors.description && <p className="text-xs text-destructive">{errors.description.message}</p>}
             </div>
 

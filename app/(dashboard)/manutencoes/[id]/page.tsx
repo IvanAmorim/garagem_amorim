@@ -1,14 +1,13 @@
 import { notFound, redirect } from "next/navigation"
 import Link from "next/link"
 import type { Metadata } from "next"
-import { ArrowLeft, Edit, FileText, Gauge, Package, StickyNote, Calendar, Download } from "lucide-react"
+import { ArrowLeft, Edit, FileText, Package, StickyNote, Calendar, Download } from "lucide-react"
 import { auth } from "@/auth"
 import { db } from "@/lib/db"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { decimalToNumber, formatCurrency, formatDate } from "@/lib/utils"
-import { formatUsage } from "@/lib/vehicle-usage"
 import { JobStatusBadge } from "@/components/manutencoes/job-status-badge"
 import { QuotePayments } from "@/components/orcamentos/quote-payments"
 import { QuoteStatusButton } from "@/components/orcamentos/quote-status-button"
@@ -16,6 +15,7 @@ import { SendQuoteButton } from "@/components/orcamentos/send-quote-button"
 import { isWorkDone } from "@/lib/quote-status"
 import { getMaintenanceTypeLabel } from "@/lib/maintenance"
 import { MaintenanceStatusButton } from "@/components/manutencoes/maintenance-status-button"
+import { ServiceMileage } from "@/components/manutencoes/service-mileage"
 import { ServiceNotes } from "@/components/manutencoes/service-notes"
 import { StartMaterialsButton } from "@/components/manutencoes/start-materials-button"
 import { PendingInvoiceItems } from "@/components/manutencoes/pending-invoice-items"
@@ -119,11 +119,7 @@ export default async function FolhaServicoPage({ params }: { params: Promise<{ i
         <p className="text-sm whitespace-pre-wrap">{record.description}</p>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground border-t pt-2">
           <span className="flex items-center gap-1"><Calendar className="h-3 w-3" />{formatDate(record.date)}</span>
-          {!!record.mileage && (
-            <span className="flex items-center gap-1">
-              <Gauge className="h-3 w-3" />{formatUsage(record.mileage, vehicle.kind)}
-            </span>
-          )}
+          <ServiceMileage maintenanceId={record.id} mileage={record.mileage} kind={vehicle.kind} />
           {record.technician?.name && <span>{record.technician.name}</span>}
           <NextServiceInfo next={record} currentMileage={null} kind={vehicle.kind} />
         </div>

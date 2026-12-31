@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { VEHICLE_KINDS } from "@/lib/vehicle-usage"
-import { MAINTENANCE_TYPES, isRecurringService } from "@/lib/maintenance"
+import { MAINTENANCE_TYPES } from "@/lib/maintenance"
 
 // Um campo numérico vazio chega como "" e o coerce transformava-o em 0.
 const emptyToUndefined = (value: unknown) => (value === "" || value === null ? undefined : value)
@@ -115,10 +115,6 @@ export const maintenanceSchema = z
     notes: z.string().optional(),
     nextServiceDate: z.string().optional(),
     nextServiceMileage: optionalInt,
-  })
-  .refine((data) => !isRecurringService(data.type) || data.mileage !== undefined, {
-    path: ["mileage"],
-    message: "Indique a quilometragem ou as horas de trabalho atuais",
   })
   .refine(
     (data) =>
