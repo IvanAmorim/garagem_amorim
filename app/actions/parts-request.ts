@@ -54,11 +54,15 @@ export async function removePartsRequestItem(id: string): Promise<ActionResult> 
   return { success: true, data: undefined }
 }
 
-// Manutenções em aberto, com a respetiva lista de peças a comprar.
-export async function getOpenPartsRequests() {
+// Manutenções em aberto que têm pedido de peças. `includeId` junta uma que ainda
+// não tem peças, para se poder começar o pedido dela.
+export async function getOpenPartsRequests(includeId?: string) {
   await requireAuth()
   return db.maintenanceRecord.findMany({
-    where: { status: "OPEN" },
+    where: {
+      status: "OPEN",
+      OR: [{ partsRequestItems: { some: {} } }, ...(includeId ? [{ id: includeId }] : [])],
+    },
     orderBy: { date: "desc" },
     select: {
       id: true,

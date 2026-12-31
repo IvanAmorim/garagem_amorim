@@ -168,9 +168,9 @@ export default async function ManutencoesPage({
                   {/* Parts still to buy */}
                   {partsToBuy.length > 0 && (
                     <div>
-                      <Link href="/pedido-pecas" className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1 hover:text-primary">
+                      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">
                         Peças por comprar ({partsToBuy.length})
-                      </Link>
+                      </p>
                       <div className="space-y-0.5">
                         {partsToBuy.slice(0, 4).map((item) => (
                           <p key={item.id} className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -212,11 +212,17 @@ export default async function ManutencoesPage({
                     {displayHours != null && (
                       <span>{displayHours}h registadas{quoteHours > 0 ? " (orçamento)" : ""}</span>
                     )}
-                    {record.quote && (
-                      <Link href={`/orcamentos/${record.quote.id}`} className="flex items-center gap-1 text-primary hover:underline ml-auto">
-                        <FileText className="h-3 w-3" />{record.quote.number}
+                    <span className="flex items-center gap-3 ml-auto">
+                      <Link href={`/pedido-pecas?manutencao=${record.id}`} className="flex items-center gap-1 text-primary hover:underline">
+                        <ShoppingCart className="h-3 w-3" />
+                        {record.partsRequestItems.length > 0 ? "Pedido de peças" : "Criar pedido de peças"}
                       </Link>
-                    )}
+                      {record.quote && (
+                        <Link href={`/orcamentos/${record.quote.id}`} className="flex items-center gap-1 text-primary hover:underline">
+                          <FileText className="h-3 w-3" />{record.quote.number}
+                        </Link>
+                      )}
+                    </span>
                   </div>
                 </div>
               </Card>

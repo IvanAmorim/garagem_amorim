@@ -1,6 +1,7 @@
 import { getOpenPartsRequests } from "@/app/actions/parts-request"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { ShoppingCart } from "lucide-react"
 import Link from "next/link"
 import type { Metadata } from "next"
@@ -9,8 +10,18 @@ import { getMaintenanceTypeLabel, isRecurringService } from "@/lib/maintenance"
 
 export const metadata: Metadata = { title: "Pedido de Peças" }
 
-export default async function PedidoPecasPage() {
-  const records = await getOpenPartsRequests()
+export default async function PedidoPecasPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ manutencao?: string }>
+}) {
+  const { manutencao } = await searchParams
+  const fetched = await getOpenPartsRequests(manutencao)
+  // O pedido aberto a partir de uma manutenção fica no topo.
+  const records = [
+    ...fetched.filter((record) => record.id === manutencao),
+    ...fetched.filter((record) => record.id !== manutencao),
+  ]
   const pending = records.reduce(
     (total, record) => total + record.partsRequestItems.filter((item) => !item.purchased).length,
     0
@@ -21,21 +32,27 @@ export default async function PedidoPecasPage() {
       <div>
         <h1 className="text-xl font-bold">Pedido de Peças</h1>
         <p className="text-sm text-muted-foreground">
-          {pending} peça{pending !== 1 ? "s" : ""} por comprar · uma lista por manutenção em aberto
+          {pending} peça{pending !== 1 ? "s" : ""} por comprar
         </p>
       </div>
 
       {records.length === 0 ? (
         <Card className="p-12 text-center">
           <ShoppingCart className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-          <p className="font-medium">Sem manutenções em aberto</p>
+          <p className="font-medium">Sem pedidos de peças</p>
+          <p className="text-sm text-muted-foreground mt-1">
+            Crie um a partir de uma manutenção em aberto, em &ldquo;Pedido de peças&rdquo;.
+          </p>
+          <Button asChild variant="outline" className="mt-4">
+            <Link href="/manutencoes">Ver manutenções</Link>
+          </Button>
         </Card>
       ) : (
         <div className="space-y-3">
           {records.map((record) => {
             const vehicle = `${record.vehicle.plate} · ${record.vehicle.brand} ${record.vehicle.model}${record.vehicle.year ? ` (${record.vehicle.year})` : ""}`
             return (
-              <Card key={record.id} className="p-4 space-y-3">
+              <Card key={record.id} className={`p-4 space-y-3 ${record.id === manutencao ? "border-primary/40" : ""}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <Link href={`/veiculos/${record.vehicle.id}`} className="font-medium text-sm hover:text-primary">
