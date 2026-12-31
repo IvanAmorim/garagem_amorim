@@ -125,7 +125,7 @@ function validateAndFixItem(
   const lineTotalAfterDiscount = parseNum(raw.lineTotalRaw)
 
   // Derive purchaseUnitPrice from the total (most reliable cell)
-  let purchaseUnitPrice = quantity > 0 ? lineTotalAfterDiscount / quantity : unitPriceBeforeDiscount
+  const purchaseUnitPrice = quantity > 0 ? lineTotalAfterDiscount / quantity : unitPriceBeforeDiscount
 
   // Cross-check with discount: expected = unitPrice * (1 - discount/100)
   if (supplierDiscountPct > 0 && unitPriceBeforeDiscount > 0) {

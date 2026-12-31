@@ -104,7 +104,7 @@ npm run db:seed
 ```
 
 Cria:
-- Utilizador admin: `admin@oficina.pt` / `admin123`
+- Utilizador admin com as credenciais de `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` (definir no `.env`)
 - 2 clientes, 2 veículos, 3 itens de stock, 1 orçamento, 1 manutenção
 
 ### 5. Iniciar o servidor de desenvolvimento
