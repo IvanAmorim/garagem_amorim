@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useTransition, useState } from "react"
+import { PreviousServiceParts } from "@/components/pecas/previous-service-parts"
 import { useRouter } from "next/navigation"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -13,8 +14,8 @@ import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { maintenanceSchema, type MaintenanceInput } from "@/lib/validations"
-import { createMaintenance, updateMaintenance, getPartsSuggestion } from "@/app/actions/maintenance"
-import { PartsList, type PartsListItem } from "@/components/pecas/parts-list"
+import { createMaintenance, updateMaintenance } from "@/app/actions/maintenance"
+import { PartsList, type NewPart, type PartsListItem } from "@/components/pecas/parts-list"
 import {
   MAINTENANCE_TYPES,
   MAINTENANCE_TYPE_INFO,
@@ -23,7 +24,6 @@ import {
   isRecurringService,
   type MaintenanceTypeValue,
 } from "@/lib/maintenance"
-import { formatDate } from "@/lib/utils"
 import { toast } from "@/hooks/use-toast"
 
 interface InitialData {
@@ -82,35 +82,11 @@ export function MaintenanceForm({
   )
   // Lista de peças da manutenção nova; depois de criada é gerida no servidor.
   const [parts, setParts] = useState<PartsListItem[]>([])
-  const [partsSource, setPartsSource] = useState<string | null>(null)
-  const [partsEdited, setPartsEdited] = useState(false)
   const [nextEdited, setNextEdited] = useState({
     date: !!initialData?.nextServiceDate,
     mileage: initialData?.nextServiceMileage != null,
   })
   const recurring = isRecurringService(selectedType)
-  const suggestParts = !isEdit && recurring && !!selectedVehicleId && !partsEdited
-
-  useEffect(() => {
-    if (!suggestParts) return
-    let cancelled = false
-    getPartsSuggestion(selectedVehicleId).then((suggestion) => {
-      if (cancelled) return
-      setParts(
-        (suggestion?.parts ?? []).map((part, index) => ({ ...part, key: `suggested-${index}` }))
-      )
-      setPartsSource(
-        suggestion
-          ? `Peças da revisão de ${formatDate(suggestion.source.date)}${
-              suggestion.source.mileage ? ` aos ${suggestion.source.mileage.toLocaleString("pt-PT")} km` : ""
-            } (${suggestion.source.quoteNumber}). Ajuste a lista ao que vai pedir.`
-          : null
-      )
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [suggestParts, selectedVehicleId])
 
   const filteredVehicles = vehicles.filter(
     (v) => !selectedCustomerId || v.customerId === selectedCustomerId
@@ -171,6 +147,9 @@ export function MaintenanceForm({
     }
   }, [recurring, date, mileage, nextEdited, setValue])
 
+  const addParts = (added: NewPart[]) =>
+    setParts((list) => [...list, ...added.map((part) => ({ ...part, key: crypto.randomUUID() }))])
+
   const selectType = (type: MaintenanceTypeValue) => {
     const current = getValues("description")?.trim() ?? ""
     const isTemplate = MAINTENANCE_TYPES.some((t) => MAINTENANCE_TYPE_INFO[t].template === current)
@@ -178,10 +157,6 @@ export function MaintenanceForm({
     if (!current || isTemplate) setValue("description", MAINTENANCE_TYPE_INFO[type].template)
     setValue("type", type)
     setSelectedType(type)
-    if (!partsEdited && !isRecurringService(type)) {
-      setParts([])
-      setPartsSource(null)
-    }
   }
 
   const onSubmit = (data: MaintenanceInput) => {
@@ -392,21 +367,24 @@ export function MaintenanceForm({
               Pedido de Peças
             </CardTitle>
             <p className="text-xs text-muted-foreground">
-              {partsSource ?? "Lista de peças a comprar para este serviço. É independente do orçamento."}
+              Lista de peças a comprar para este serviço. É independente do orçamento.
             </p>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
             <PartsList
               items={parts}
-              onAdd={(part) => {
-                setPartsEdited(true)
-                setParts((list) => [...list, { ...part, key: crypto.randomUUID() }])
-              }}
-              onRemove={(key) => {
-                setPartsEdited(true)
-                setParts((list) => list.filter((item) => item.key !== key))
-              }}
+              onAdd={(part) => addParts([part])}
+              onRemove={(key) => setParts((list) => list.filter((item) => item.key !== key))}
             />
+            {selectedVehicleId && (
+              <PreviousServiceParts
+                key={selectedVehicleId}
+                vehicleId={selectedVehicleId}
+                type={selectedType || null}
+                listed={parts}
+                onAdd={addParts}
+              />
+            )}
           </CardContent>
         </Card>
       )}

@@ -6,7 +6,7 @@ import { ShoppingCart } from "lucide-react"
 import Link from "next/link"
 import type { Metadata } from "next"
 import { PartsRequest } from "@/components/pecas/parts-request"
-import { getMaintenanceTypeLabel, isRecurringService } from "@/lib/maintenance"
+import { getMaintenanceTypeLabel } from "@/lib/maintenance"
 
 export const metadata: Metadata = { title: "Pedido de Peças" }
 
@@ -70,7 +70,9 @@ export default async function PedidoPecasPage({
                 </div>
                 <PartsRequest
                   maintenanceId={record.id}
-                  suggestFromVehicleId={isRecurringService(record.type) ? record.vehicle.id : undefined}
+                  vehicleId={record.vehicle.id}
+                  type={record.type}
+                  quoteId={record.quoteId}
                   copyHeader={`${vehicle}${record.vehicle.engineCode ? ` · motor ${record.vehicle.engineCode}` : ""}`}
                   items={record.partsRequestItems.map((item) => ({
                     id: item.id,

@@ -12,7 +12,7 @@ import type { ActionResult } from "@/types"
 import { auth } from "@/auth"
 import { generateNextQuoteNumber } from "@/app/actions/quotes"
 import { setMaintenanceCompletedWithQuote } from "@/lib/job-status"
-import { isEngineOil, isFilter, isRecurringService, isServicePart } from "@/lib/maintenance"
+import { isRecurringService, type PreviousService } from "@/lib/maintenance"
 
 async function requireAuth() {
   const session = await auth()
@@ -220,64 +220,52 @@ export async function getMaintenanceRecords(filters?: {
   })
 }
 
-export interface PartsSuggestion {
-  source: {
-    date: Date
-    mileage: number | null
-    description: string
-    quoteNumber: string
-  }
-  parts: { description: string; reference: string | null; quantity: number }[]
-}
-
-// Peças a pedir para uma revisão: as que foram faturadas na última revisão do veículo.
-export async function getPartsSuggestion(vehicleId: string): Promise<PartsSuggestion | null> {
+// Serviços anteriores do veículo com material faturado, do mais recente para o mais antigo.
+export async function getPreviousServices(
+  vehicleId: string,
+  excludeQuoteId?: string
+): Promise<PreviousService[]> {
   await requireAuth()
 
-  const records = await db.maintenanceRecord.findMany({
-    where: { vehicleId, quote: { items: { some: {} } } },
-    orderBy: { date: "desc" },
+  const quotes = await db.quote.findMany({
+    where: {
+      vehicleId,
+      items: { some: {} },
+      ...(excludeQuoteId ? { id: { not: excludeQuoteId } } : {}),
+    },
     select: {
-      date: true,
-      mileage: true,
-      description: true,
-      type: true,
-      quote: {
-        select: {
-          number: true,
-          items: {
-            select: { description: true, reference: true, quantity: true },
-            orderBy: { description: "asc" },
-          },
-        },
+      id: true,
+      number: true,
+      createdAt: true,
+      notes: true,
+      items: {
+        select: { description: true, reference: true, quantity: true },
+        orderBy: { description: "asc" },
+      },
+      maintenanceRecords: {
+        select: { date: true, mileage: true, description: true, type: true },
+        orderBy: { date: "desc" },
+        take: 1,
       },
     },
   })
 
-  const candidates = records.flatMap((record) => {
-    if (!record.quote) return []
-    const parts = record.quote.items.filter(isServicePart)
-    const isService = isRecurringService(record.type)
-    // Um serviço sem tipo só conta se as peças mostrarem que foi mesmo uma revisão.
-    const looksLikeService = parts.some(isEngineOil) && parts.some(isFilter)
-    if (parts.length === 0 || (!isService && !looksLikeService)) return []
-    return [{ record, quote: record.quote, parts, isService }]
-  })
-
-  const match = candidates.find((c) => c.isService) ?? candidates[0]
-  if (!match) return null
-
-  return {
-    source: {
-      date: match.record.date,
-      mileage: match.record.mileage,
-      description: match.record.description,
-      quoteNumber: match.quote.number,
-    },
-    parts: match.parts.map((part) => ({
-      description: part.description.trim(),
-      reference: part.reference,
-      quantity: Number(part.quantity),
-    })),
-  }
+  return quotes
+    .map((quote) => {
+      const record = quote.maintenanceRecords[0]
+      return {
+        quoteId: quote.id,
+        quoteNumber: quote.number,
+        date: record?.date ?? quote.createdAt,
+        mileage: record?.mileage ?? null,
+        description: record?.description ?? quote.notes ?? "",
+        type: record?.type ?? null,
+        parts: quote.items.map((item) => ({
+          description: item.description.trim(),
+          reference: item.reference,
+          quantity: Number(item.quantity),
+        })),
+      }
+    })
+    .sort((a, b) => b.date.getTime() - a.date.getTime())
 }

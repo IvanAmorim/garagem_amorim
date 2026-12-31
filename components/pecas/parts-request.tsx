@@ -2,22 +2,23 @@
 
 import { useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { History } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { PartsList, type NewPart } from "@/components/pecas/parts-list"
+import { PartsList } from "@/components/pecas/parts-list"
+import { PreviousServiceParts } from "@/components/pecas/previous-service-parts"
 import {
   addPartsRequestItems,
   removePartsRequestItem,
   setPartsRequestItemPurchased,
 } from "@/app/actions/parts-request"
-import { getPartsSuggestion } from "@/app/actions/maintenance"
 import type { ActionResult } from "@/types"
 import { toast } from "@/hooks/use-toast"
 
 interface PartsRequestProps {
   maintenanceId: string
-  // Com o veículo indicado, oferece as peças da última revisão.
-  suggestFromVehicleId?: string
+  // Com o veículo indicado, deixa ir buscar peças a serviços anteriores dele.
+  vehicleId?: string
+  type?: string | null
+  // Orçamento desta manutenção, para não aparecer como serviço anterior.
+  quoteId?: string | null
   copyHeader?: string
   items: {
     id: string
@@ -28,30 +29,13 @@ interface PartsRequestProps {
   }[]
 }
 
-export function PartsRequest({ maintenanceId, suggestFromVehicleId, copyHeader, items }: PartsRequestProps) {
+export function PartsRequest({ maintenanceId, vehicleId, type, quoteId, copyHeader, items }: PartsRequestProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
 
   const run = (action: () => Promise<ActionResult>) => {
     startTransition(async () => {
       const result = await action()
-      if (result.success) router.refresh()
-      else toast({ title: "Erro", description: result.error, variant: "destructive" })
-    })
-  }
-
-  const suggest = (vehicleId: string) => {
-    startTransition(async () => {
-      const suggestion = await getPartsSuggestion(vehicleId)
-      const existing = new Set(items.map((item) => item.description.toLowerCase()))
-      const parts: NewPart[] = (suggestion?.parts ?? [])
-        .filter((part) => !existing.has(part.description.toLowerCase()))
-        .map((part) => ({ ...part, reference: part.reference ?? undefined }))
-      if (parts.length === 0) {
-        toast({ title: suggestion ? "As peças da última revisão já estão na lista" : "Sem revisão anterior para este veículo" })
-        return
-      }
-      const result = await addPartsRequestItems(maintenanceId, parts)
       if (result.success) router.refresh()
       else toast({ title: "Erro", description: result.error, variant: "destructive" })
     })
@@ -67,18 +51,16 @@ export function PartsRequest({ maintenanceId, suggestFromVehicleId, copyHeader, 
         onRemove={(id) => run(() => removePartsRequestItem(id))}
         onTogglePurchased={(id, purchased) => run(() => setPartsRequestItemPurchased(id, purchased))}
       />
-      {suggestFromVehicleId && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-7 px-2 text-xs"
+      {vehicleId && (
+        <PreviousServiceParts
+          vehicleId={vehicleId}
+          type={type}
+          excludeQuoteId={quoteId}
+          collapsed
+          listed={items}
           disabled={isPending}
-          onClick={() => suggest(suggestFromVehicleId)}
-        >
-          <History className="h-3.5 w-3.5" />
-          Sugerir peças da última revisão
-        </Button>
+          onAdd={(parts) => run(() => addPartsRequestItems(maintenanceId, parts))}
+        />
       )}
     </div>
   )

@@ -8,7 +8,6 @@ import { MaintenanceForm } from "@/components/manutencoes/maintenance-form"
 import type { Metadata } from "next"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { PartsRequest } from "@/components/pecas/parts-request"
-import { isRecurringService } from "@/lib/maintenance"
 
 export const metadata: Metadata = { title: "Editar Manutenção" }
 
@@ -82,7 +81,9 @@ export default async function EditarManutencaoPage({
         <CardContent>
           <PartsRequest
             maintenanceId={record.id}
-            suggestFromVehicleId={isRecurringService(record.type) ? record.vehicleId : undefined}
+            vehicleId={record.vehicleId}
+            type={record.type}
+            quoteId={record.quoteId}
             items={record.partsRequestItems.map((item) => ({
               id: item.id,
               description: item.description,

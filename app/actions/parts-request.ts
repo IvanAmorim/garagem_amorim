@@ -69,6 +69,7 @@ export async function getOpenPartsRequests(includeId?: string) {
       date: true,
       description: true,
       type: true,
+      quoteId: true,
       customer: { select: { name: true } },
       vehicle: { select: { id: true, plate: true, brand: true, model: true, year: true, engineCode: true } },
       partsRequestItems: { orderBy: { createdAt: "asc" } },

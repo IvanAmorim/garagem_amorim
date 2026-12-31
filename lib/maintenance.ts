@@ -66,7 +66,6 @@ function normalize(text: string): string {
 const ENGINE_OIL = /\bOLEO\b/
 const OTHER_OIL = /\b(DIRE\w*|CAIXA|TRAV\w*|HIDRAUL\w*|FILTRO)\b/
 const ANY_FILTER = /\bFILTROS?\b/
-const SPARK_PLUGS = /\bVELAS?\b/
 
 interface PartLike {
   description: string
@@ -82,9 +81,28 @@ export function isFilter(part: PartLike): boolean {
   return ANY_FILTER.test(normalize(part.description))
 }
 
-// Consumíveis que se voltam a pedir numa revisão periódica.
-export function isServicePart(part: PartLike): boolean {
-  return isEngineOil(part) || isFilter(part) || SPARK_PLUGS.test(normalize(part.description))
+export interface PreviousService {
+  quoteId: string
+  quoteNumber: string
+  date: Date
+  mileage: number | null
+  description: string
+  type: string | null
+  parts: { description: string; reference: string | null; quantity: number }[]
+}
+
+// Serviço anterior a mostrar por omissão: o último do mesmo tipo. Os registos
+// antigos não têm tipo, por isso numa revisão conta também o último que levou
+// óleo e filtro; sem nenhum dos dois, o mais recente.
+export function pickDefaultService(
+  services: PreviousService[],
+  type: string | null | undefined
+): PreviousService | undefined {
+  const sameType = type ? services.find((service) => service.type === type) : undefined
+  const looksLikeService = isRecurringService(type)
+    ? services.find((s) => s.parts.some(isEngineOil) && s.parts.some(isFilter))
+    : undefined
+  return sameType ?? looksLikeService ?? services[0]
 }
 
 export interface NextService {

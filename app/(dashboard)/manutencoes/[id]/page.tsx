@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { decimalToNumber, formatCurrency, formatDate, getQuoteStatusLabel } from "@/lib/utils"
 import { QuoteStatusButton } from "@/components/orcamentos/quote-status-button"
-import { getMaintenanceTypeLabel, isRecurringService } from "@/lib/maintenance"
+import { getMaintenanceTypeLabel } from "@/lib/maintenance"
 import { MaintenanceStatusButton } from "@/components/manutencoes/maintenance-status-button"
 import { ServiceNotes } from "@/components/manutencoes/service-notes"
 import { StartMaterialsButton } from "@/components/manutencoes/start-materials-button"
@@ -145,7 +145,9 @@ export default async function FolhaServicoPage({ params }: { params: Promise<{ i
         <CardContent>
           <PartsRequest
             maintenanceId={record.id}
-            suggestFromVehicleId={isRecurringService(record.type) ? vehicle.id : undefined}
+            vehicleId={vehicle.id}
+            type={record.type}
+            quoteId={record.quoteId}
             copyHeader={`${vehicleLabel}${vehicle.engineCode ? ` · motor ${vehicle.engineCode}` : ""}`}
             items={record.partsRequestItems.map((item) => ({
               id: item.id,
