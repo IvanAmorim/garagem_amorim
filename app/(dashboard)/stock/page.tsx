@@ -7,6 +7,8 @@ import { Plus, Search, Package, AlertTriangle, PackageX } from "lucide-react"
 import Link from "next/link"
 import { formatCurrency, getStockStatusLabel, getStockUnitLabel, decimalToNumber } from "@/lib/utils"
 import type { Metadata } from "next"
+import { RestockButton } from "@/components/stock/restock-button"
+import { db } from "@/lib/db"
 import { StockActions } from "@/components/stock/stock-actions"
 
 export const metadata: Metadata = { title: "Stock" }
@@ -23,7 +25,11 @@ export default async function StockPage({
   searchParams: Promise<{ search?: string; status?: string }>
 }) {
   const { search, status } = await searchParams
-  const allItems = await getStockItems(search)
+  const [allItems, requestedRows] = await Promise.all([
+    getStockItems(search),
+    db.stockPurchaseItem.groupBy({ by: ["stockItemId"], _sum: { quantity: true }, where: { stockItemId: { not: null } } }),
+  ])
+  const requested = new Map(requestedRows.map((row) => [row.stockItemId, Number(row._sum.quantity ?? 0)]))
 
   const items = status && status !== "ALL"
     ? allItems.filter((i) => i.status === status)
@@ -139,6 +145,15 @@ export default async function StockPage({
                       </span>
                     )}
                   </div>
+                  {item.status !== "AVAILABLE" && (
+                    <RestockButton
+                      stockItemId={item.id}
+                      name={item.name}
+                      reference={item.internalRef ?? item.supplierRef}
+                      suggested={Math.max(1, Math.ceil(decimalToNumber(item.minQuantity) - decimalToNumber(item.quantity)))}
+                      requested={requested.get(item.id) ?? 0}
+                    />
+                  )}
                 </div>
                 <StockActions stockItemId={item.id} stockItemName={item.name} />
               </div>

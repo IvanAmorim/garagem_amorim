@@ -13,6 +13,7 @@ import { auth } from "@/auth"
 import { generateNextQuoteNumber } from "@/app/actions/quotes"
 import { setMaintenanceCompletedWithQuote } from "@/lib/job-status"
 import { isRecurringService, type PreviousService } from "@/lib/maintenance"
+import { formatUsage, getUsageInfo } from "@/lib/vehicle-usage"
 
 async function requireAuth() {
   const session = await auth()
@@ -136,6 +137,55 @@ export async function ensureMaintenanceQuote(id: string): Promise<ActionResult<{
   await db.maintenanceRecord.update({ where: { id }, data: { quoteId } })
   revalidateMaintenance(record.vehicleId, record.customerId)
   return { success: true, data: { quoteId } }
+}
+
+const MAX_USAGE = 9_999_999
+
+// O contador pode ficar por preencher ao abrir a manutenção e ser lido na oficina.
+export async function updateMaintenanceMileage(id: string, mileage: number): Promise<ActionResult> {
+  await requireAuth()
+  if (!Number.isInteger(mileage) || mileage <= 0 || mileage > MAX_USAGE) {
+    return { success: false, error: "Valor inválido" }
+  }
+  const record = await db.maintenanceRecord.findUnique({
+    where: { id },
+    select: {
+      type: true,
+      nextServiceMileage: true,
+      vehicleId: true,
+      customerId: true,
+      vehicle: { select: { mileage: true, kind: true } },
+    },
+  })
+  if (!record) return { success: false, error: "Manutenção não encontrada" }
+  if (record.nextServiceMileage != null && record.nextServiceMileage <= mileage) {
+    return {
+      success: false,
+      error: `A próxima revisão está marcada para ${formatUsage(record.nextServiceMileage, record.vehicle.kind)}. Corrija-a em Dados.`,
+    }
+  }
+
+  // Criada sem contador, a revisão ficou sem próxima marcação: propõe-se agora.
+  const proposeNext = isRecurringService(record.type) && record.nextServiceMileage == null
+  const vehicleIsBehind = record.vehicle.mileage == null || record.vehicle.mileage < mileage
+
+  await db.$transaction([
+    db.maintenanceRecord.update({
+      where: { id },
+      data: {
+        mileage,
+        ...(proposeNext
+          ? { nextServiceMileage: mileage + getUsageInfo(record.vehicle.kind).serviceInterval }
+          : {}),
+      },
+    }),
+    ...(vehicleIsBehind
+      ? [db.vehicle.update({ where: { id: record.vehicleId }, data: { mileage } })]
+      : []),
+  ])
+
+  revalidateMaintenance(record.vehicleId, record.customerId)
+  return { success: true, data: undefined }
 }
 
 export async function updateMaintenanceNotes(id: string, notes: string): Promise<ActionResult> {

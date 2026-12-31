@@ -11,6 +11,7 @@ import type { Metadata } from "next"
 import { QuoteItemsManager } from "@/components/orcamentos/quote-items-manager"
 import { DeleteQuoteButton } from "@/components/orcamentos/delete-quote-button"
 import { QuoteStatusButton } from "@/components/orcamentos/quote-status-button"
+import { QuotePayments } from "@/components/orcamentos/quote-payments"
 import { SendQuoteButton } from "@/components/orcamentos/send-quote-button"
 import { isWorkDone } from "@/lib/quote-status"
 import { db } from "@/lib/db"
@@ -181,6 +182,26 @@ export default async function OrcamentoDetailPage({ params }: { params: Promise<
           </div>
         </CardContent>
       </Card>
+
+      {/* Pagamentos */}
+      {total > 0 && (
+        <Card>
+          <CardContent className="pt-4 space-y-3">
+            <p className="text-sm font-semibold">Pagamentos</p>
+            <QuotePayments
+              quoteId={quote.id}
+              total={total}
+              status={quote.status}
+              payments={quote.payments.map((payment) => ({
+                id: payment.id,
+                amount: Number(payment.amount),
+                paidAt: payment.paidAt.toISOString(),
+                method: payment.method,
+              }))}
+            />
+          </CardContent>
+        </Card>
+      )}
 
       {/* OCR section */}
       <Card className="border-dashed">

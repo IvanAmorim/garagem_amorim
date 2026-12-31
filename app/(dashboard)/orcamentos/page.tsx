@@ -8,6 +8,7 @@ import Link from "next/link"
 import { formatCurrency, formatDate, getQuoteStatusLabel, decimalToNumber } from "@/lib/utils"
 import type { Metadata } from "next"
 import { QuoteActions } from "@/components/orcamentos/quote-actions"
+import { paymentSummary } from "@/lib/quote-status"
 import { QuoteStatusButton } from "@/components/orcamentos/quote-status-button"
 
 export const metadata: Metadata = { title: "Orçamentos" }
@@ -107,6 +108,18 @@ export default async function OrcamentosPage({
                       {formatCurrency(decimalToNumber(q.total))}
                     </span>
                     <span className="text-xs text-muted-foreground">{formatDate(q.createdAt)}</span>
+                    {(() => {
+                      const { paid, remaining, partial } = paymentSummary(
+                        decimalToNumber(q.total),
+                        q.status,
+                        q.payments.map((payment) => Number(payment.amount))
+                      )
+                      return partial ? (
+                        <span className="text-xs text-destructive">
+                          pago {formatCurrency(paid)} · falta {formatCurrency(remaining)}
+                        </span>
+                      ) : null
+                    })()}
                   </div>
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">

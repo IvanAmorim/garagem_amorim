@@ -177,6 +177,7 @@ model StockItem {
   updatedAt   DateTime    @updatedAt
 
   movements      StockMovement[]
+  purchaseItems  StockPurchaseItem[]
   quoteItems     QuoteItem[]
   extractedItems ExtractedInvoiceItem[]
 }
@@ -185,6 +186,21 @@ enum StockMovementType {
   IN
   OUT
   ADJUSTMENT
+}
+
+// Lista de compras para repor ou criar stock, sem manutenção associada.
+// Ao dar entrada, a linha sai daqui e fica registada como movimento de stock.
+model StockPurchaseItem {
+  id          String     @id @default(cuid())
+  description String
+  reference   String?
+  quantity    Decimal    @default(1) @db.Decimal(10, 3)
+  // Vazio quando é material novo: o artigo de stock é criado na entrada.
+  stockItemId String?
+  stockItem   StockItem? @relation(fields: [stockItemId], references: [id], onDelete: SetNull)
+  createdAt   DateTime   @default(now())
+
+  @@index([stockItemId])
 }
 
 model StockMovement {
@@ -232,8 +248,22 @@ model Quote {
   items                 QuoteItem[]
   laborItems            LaborItem[]
   maintenanceRecords    MaintenanceRecord[]
+  payments              QuotePayment[]
   uploadedDocuments     UploadedDocument[]
   extractedInvoiceItems ExtractedInvoiceItem[]
+}
+
+// Pagamentos recebidos por conta de um orçamento (sinal, parcial ou total).
+model QuotePayment {
+  id        String   @id @default(cuid())
+  quoteId   String
+  quote     Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  amount    Decimal  @db.Decimal(10, 2)
+  paidAt    DateTime @default(now())
+  method    String?
+  createdAt DateTime @default(now())
+
+  @@index([quoteId])
 }
 
 model QuoteItem {

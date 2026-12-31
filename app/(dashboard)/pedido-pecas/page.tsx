@@ -1,8 +1,10 @@
-import { getOpenPartsRequests } from "@/app/actions/parts-request"
+import { getOpenPartsRequests, getStockOptions } from "@/app/actions/parts-request"
+import { getStockPurchaseItems } from "@/app/actions/stock-purchase"
+import { StockPurchaseList } from "@/components/pecas/stock-purchase-list"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { ShoppingCart } from "lucide-react"
+import { Package, ShoppingCart } from "lucide-react"
 import Link from "next/link"
 import type { Metadata } from "next"
 import { PartsRequest } from "@/components/pecas/parts-request"
@@ -16,7 +18,11 @@ export default async function PedidoPecasPage({
   searchParams: Promise<{ manutencao?: string }>
 }) {
   const { manutencao } = await searchParams
-  const fetched = await getOpenPartsRequests(manutencao)
+  const [fetched, stockPurchases, stock] = await Promise.all([
+    getOpenPartsRequests(manutencao),
+    getStockPurchaseItems(),
+    getStockOptions(),
+  ])
   // O pedido aberto a partir de uma manutenção fica no topo.
   const records = [
     ...fetched.filter((record) => record.id === manutencao),
@@ -24,7 +30,7 @@ export default async function PedidoPecasPage({
   ]
   const pending = records.reduce(
     (total, record) => total + record.partsRequestItems.filter((item) => !item.purchased).length,
-    0
+    stockPurchases.length
   )
 
   return (
@@ -35,6 +41,17 @@ export default async function PedidoPecasPage({
           {pending} peça{pending !== 1 ? "s" : ""} por comprar
         </p>
       </div>
+
+      <Card id="stock" className="p-4 space-y-3">
+        <div className="flex items-center gap-2">
+          <Package className="h-4 w-4 text-muted-foreground" />
+          <div>
+            <p className="font-medium text-sm">Material para stock</p>
+            <p className="text-xs text-muted-foreground">Compras sem manutenção associada</p>
+          </div>
+        </div>
+        <StockPurchaseList items={stockPurchases} stock={stock} />
+      </Card>
 
       {records.length === 0 ? (
         <Card className="p-12 text-center">

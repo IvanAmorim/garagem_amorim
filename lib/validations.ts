@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { VEHICLE_KINDS } from "@/lib/vehicle-usage"
-import { MAINTENANCE_TYPES, isRecurringService } from "@/lib/maintenance"
+import { MAINTENANCE_TYPES } from "@/lib/maintenance"
 
 // Um campo numérico vazio chega como "" e o coerce transformava-o em 0.
 const emptyToUndefined = (value: unknown) => (value === "" || value === null ? undefined : value)
@@ -116,10 +116,6 @@ export const maintenanceSchema = z
     nextServiceDate: z.string().optional(),
     nextServiceMileage: optionalInt,
   })
-  .refine((data) => !isRecurringService(data.type) || data.mileage !== undefined, {
-    path: ["mileage"],
-    message: "Indique a quilometragem ou as horas de trabalho atuais",
-  })
   .refine(
     (data) =>
       data.mileage === undefined ||
@@ -139,6 +135,22 @@ export const partsRequestItemSchema = z.object({
   fromStock: z.boolean().optional(),
 })
 
+export const quotePaymentSchema = z.object({
+  amount: z.coerce.number().positive("Valor obrigatório").max(999999),
+  paidAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  method: z.string().trim().max(40).optional(),
+})
+
+export type QuotePaymentInput = z.input<typeof quotePaymentSchema>
+
+export const stockPurchaseItemSchema = z.object({
+  description: z.string().trim().min(1, "Descrição obrigatória").max(200),
+  reference: z.string().trim().max(100).optional(),
+  quantity: z.coerce.number().positive().max(9999).default(1),
+  stockItemId: z.string().min(1).optional(),
+})
+
+export type StockPurchaseItemInput = z.input<typeof stockPurchaseItemSchema>
 export type PartsRequestItemInput = z.input<typeof partsRequestItemSchema>
 
 export const workshopSettingsSchema = z.object({

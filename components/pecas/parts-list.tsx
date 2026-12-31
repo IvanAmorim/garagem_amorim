@@ -34,6 +34,10 @@ interface PartsListProps {
   // Botões extra na linha de ações da lista.
   actions?: React.ReactNode
   disabled?: boolean
+  // Textos próprios quando a lista não é a de uma manutenção.
+  emptyHint?: string
+  addPlaceholder?: string
+  purchasedLabel?: string
 }
 
 export function partsListText(items: PartsListItem[], header?: string): string {
@@ -43,7 +47,18 @@ export function partsListText(items: PartsListItem[], header?: string): string {
   return [header, ...lines].filter(Boolean).join("\n")
 }
 
-export function PartsList({ items, onAdd, onRemove, onTogglePurchased, copyHeader, actions, disabled }: PartsListProps) {
+export function PartsList({
+  items,
+  onAdd,
+  onRemove,
+  onTogglePurchased,
+  copyHeader,
+  actions,
+  disabled,
+  emptyHint = "Lista vazia. Escreva a peça e carregue em Enter, ou vá buscá-la a um serviço anterior.",
+  addPlaceholder = "Peça a comprar (ex.: Óleo 5W30 5L)",
+  purchasedLabel = "Comprado",
+}: PartsListProps) {
   const [description, setDescription] = useState("")
   const [reference, setReference] = useState("")
   const [quantity, setQuantity] = useState("1")
@@ -81,9 +96,7 @@ export function PartsList({ items, onAdd, onRemove, onTogglePurchased, copyHeade
   return (
     <div className="space-y-3">
       {items.length === 0 && (
-        <p className="text-xs text-muted-foreground">
-          Lista vazia. Escreva a peça e carregue em Enter, ou vá buscá-la a um serviço anterior.
-        </p>
+        <p className="text-xs text-muted-foreground">{emptyHint}</p>
       )}
       {items.length > 0 && (
         <ul className="space-y-1.5">
@@ -93,7 +106,7 @@ export function PartsList({ items, onAdd, onRemove, onTogglePurchased, copyHeade
                 {onTogglePurchased && (
                   <Checkbox
                     className="mt-0.5"
-                    aria-label={`Comprado: ${item.description}`}
+                    aria-label={`${purchasedLabel}: ${item.description}`}
                     checked={!!item.purchased}
                     disabled={disabled}
                     onCheckedChange={(checked) => onTogglePurchased(item.key, checked === true)}
@@ -139,7 +152,7 @@ export function PartsList({ items, onAdd, onRemove, onTogglePurchased, copyHeade
         <Input
           ref={descriptionRef}
           className="flex-1 min-w-0"
-          placeholder="Peça a comprar (ex.: Óleo 5W30 5L)"
+          placeholder={addPlaceholder}
           aria-label="Descrição da peça"
           value={description}
           onChange={(e) => setDescription(e.target.value)}

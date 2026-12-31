@@ -1,4 +1,5 @@
 import { db } from "@/lib/db"
+import { syncPaidStatus } from "@/lib/job-status"
 
 export async function recalculateQuoteTotals(quoteId: string) {
   const quote = await db.quote.findUnique({
@@ -23,4 +24,5 @@ export async function recalculateQuoteTotals(quoteId: string) {
     where: { id: quoteId },
     data: { subtotal, taxAmount: itemsTax, total },
   })
+  await syncPaidStatus(quoteId)
 }
