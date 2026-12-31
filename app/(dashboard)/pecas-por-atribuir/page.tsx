@@ -21,12 +21,13 @@ export default async function PecasPorAtribuirPage({
 
   const { status, quoteId } = await searchParams
 
-  const [items, customers, vehicles, quotes, maintenanceRecords] = await Promise.all([
+  const [items, customers, vehicles, quotes, maintenanceRecords, stockItems] = await Promise.all([
     getAllExtractedItems(status),
     db.customer.findMany({ select: { id: true, name: true }, where: { status: "ACTIVE" }, orderBy: { name: "asc" } }),
     db.vehicle.findMany({ select: { id: true, plate: true, brand: true, model: true, customerId: true }, orderBy: { plate: "asc" } }),
     db.quote.findMany({ select: { id: true, number: true, customerId: true, vehicleId: true }, orderBy: { createdAt: "desc" }, take: 50 }),
     db.maintenanceRecord.findMany({ select: { id: true, description: true, date: true, vehicleId: true, customerId: true }, orderBy: { date: "desc" }, take: 50 }),
+    db.stockItem.findMany({ select: { id: true, name: true, supplierRef: true }, orderBy: { name: "asc" } }),
   ])
 
   const unassignedCount = items.filter((i) => i.status === "UNASSIGNED").length
@@ -80,6 +81,7 @@ export default async function PecasPorAtribuirPage({
             customer: item.customer,
             vehicle: item.vehicle,
             quote: item.quote,
+            stockItem: item.stockItem,
             maintenanceRecord: item.maintenanceRecord,
             uploadedDocument: {
               name: item.uploadedDocument.name,
@@ -99,6 +101,7 @@ export default async function PecasPorAtribuirPage({
             vehicleId: m.vehicleId,
             customerId: m.customerId,
           }))}
+          stockItems={stockItems}
           currentStatus={status}
         />
       ) : (
