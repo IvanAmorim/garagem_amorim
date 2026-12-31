@@ -45,7 +45,6 @@ export function isRecurringService(type: string | null | undefined): boolean {
   return type === "PERIODIC_SERVICE"
 }
 
-export const SERVICE_INTERVAL_KM = 15000
 export const SERVICE_INTERVAL_MONTHS = 12
 
 // Datas no formato dos campos <input type="date"> (AAAA-MM-DD).

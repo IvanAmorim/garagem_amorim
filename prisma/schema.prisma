@@ -111,6 +111,11 @@ enum TransmissionType {
   OTHER
 }
 
+enum VehicleKind {
+  ROAD
+  TRACTOR
+}
+
 model Vehicle {
   id               String            @id @default(cuid())
   plate            String            @unique
@@ -118,7 +123,9 @@ model Vehicle {
   model            String
   year             Int?
   vin              String?
+  // Quilómetros num carro ou carrinha, horas de trabalho num trator.
   mileage          Int?
+  kind             VehicleKind       @default(ROAD)
   fuelType         FuelType          @default(GASOLINE)
   transmissionType TransmissionType?
   engineCode       String?

@@ -8,6 +8,7 @@ import { ArrowLeft, Edit, Plus, FileText, Wrench, Gauge, Hash, Fuel, User, Packa
 import Link from "next/link"
 import { formatDate, formatCurrency, decimalToNumber, getFuelTypeLabel, getQuoteStatusLabel, getTransmissionTypeLabel } from "@/lib/utils"
 import type { Metadata } from "next"
+import { formatUsage } from "@/lib/vehicle-usage"
 import { JobStatusBadge } from "@/components/manutencoes/job-status-badge"
 import { NextServiceInfo } from "@/components/veiculos/next-service"
 import { MaintenanceStatusButton } from "@/components/manutencoes/maintenance-status-button"
@@ -66,7 +67,7 @@ export default async function VeiculoDetailPage({ params }: { params: Promise<{ 
           <Card className="p-3">
             <div className="flex items-center gap-2 text-sm">
               <Gauge className="h-4 w-4 text-muted-foreground" />
-              <span>{vehicle.mileage.toLocaleString("pt-PT")} km</span>
+              <span>{formatUsage(vehicle.mileage, vehicle.kind)}</span>
             </div>
           </Card>
         )}
@@ -88,7 +89,7 @@ export default async function VeiculoDetailPage({ params }: { params: Promise<{ 
         )}
         {nextService && (
           <Card className="p-3 col-span-2 sm:col-span-4">
-            <NextServiceInfo next={nextService} currentMileage={vehicle.mileage} />
+            <NextServiceInfo next={nextService} currentMileage={vehicle.mileage} kind={vehicle.kind} />
           </Card>
         )}
         <Card className="p-3 col-span-2 sm:col-span-4">
@@ -203,7 +204,7 @@ export default async function VeiculoDetailPage({ params }: { params: Promise<{ 
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground border-t pt-2">
                         {!!m.mileage && (
                           <span className="flex items-center gap-1">
-                            <Gauge className="h-3 w-3" />{m.mileage.toLocaleString("pt-PT")} km
+                            <Gauge className="h-3 w-3" />{formatUsage(m.mileage, vehicle.kind)}
                           </span>
                         )}
                         {displayHours != null && (
@@ -214,7 +215,7 @@ export default async function VeiculoDetailPage({ params }: { params: Promise<{ 
                             <User className="h-3 w-3" />{m.technician.name}
                           </span>
                         )}
-                        <NextServiceInfo next={m} currentMileage={null} />
+                        <NextServiceInfo next={m} currentMileage={null} kind={vehicle.kind} />
                         <span className="flex items-center gap-2 ml-auto">
                           {m.quote && (
                             <Link href={`/orcamentos/${m.quote.id}`} className="flex items-center gap-1 text-primary hover:underline">

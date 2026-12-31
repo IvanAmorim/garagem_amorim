@@ -2,19 +2,22 @@ import { CalendarClock } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { formatDate } from "@/lib/utils"
 import { isServiceOverdue, type NextService } from "@/lib/maintenance"
+import { formatUsage, type VehicleKind } from "@/lib/vehicle-usage"
 
 export function NextServiceInfo({
   next,
   currentMileage,
+  kind,
 }: {
   next: NextService | undefined
   currentMileage: number | null
+  kind?: VehicleKind | null
 }) {
   if (!next || (!next.nextServiceDate && next.nextServiceMileage == null)) return null
 
   const parts = [
     next.nextServiceDate ? formatDate(next.nextServiceDate) : null,
-    next.nextServiceMileage != null ? `${next.nextServiceMileage.toLocaleString("pt-PT")} km` : null,
+    next.nextServiceMileage != null ? formatUsage(next.nextServiceMileage, kind) : null,
   ].filter(Boolean)
 
   return (

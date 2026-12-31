@@ -29,5 +29,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  // A app offline, o manifest e o service worker têm de abrir sem sessão nem rede.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|offline$|manifest.webmanifest|serwist/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
 }

@@ -1,6 +1,8 @@
 "use client"
 
+import { CustomerPicker } from "@/components/seletores/customer-picker"
 import { useTransition } from "react"
+import { VEHICLE_KINDS, getUsageInfo, type VehicleKind } from "@/lib/vehicle-usage"
 import { useRouter } from "next/navigation"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -23,6 +25,7 @@ interface VehicleData {
   year: number | null
   vin: string | null
   mileage: number | null
+  kind: VehicleKind
   fuelType: "GASOLINE" | "DIESEL" | "ELECTRIC" | "HYBRID" | "LPG" | "OTHER"
   transmissionType: "MANUAL" | "AUTOMATIC" | "CVT" | "OTHER" | null
   engineCode: string | null
@@ -32,9 +35,11 @@ interface VehicleData {
 
 interface VehicleFormProps {
   vehicle?: VehicleData
-  customers: { id: string; name: string }[]
+  customers: { id: string; name: string; phone?: string | null }[]
   defaultCustomerId?: string
 }
+
+const kinds = VEHICLE_KINDS.map((value) => ({ value, label: getUsageInfo(value).kindLabel }))
 
 const fuelTypes = [
   { value: "GASOLINE", label: "Gasolina" },
@@ -61,6 +66,7 @@ export function VehicleForm({ vehicle, customers, defaultCustomerId }: VehicleFo
     register,
     handleSubmit,
     setValue,
+    watch,
     formState: { errors },
   } = useForm<VehicleInput>({
     resolver: zodResolver(vehicleSchema) as never,
@@ -72,6 +78,7 @@ export function VehicleForm({ vehicle, customers, defaultCustomerId }: VehicleFo
           year: vehicle.year ?? undefined,
           vin: vehicle.vin ?? "",
           mileage: vehicle.mileage ?? undefined,
+          kind: vehicle.kind,
           fuelType: vehicle.fuelType,
           transmissionType: vehicle.transmissionType ?? undefined,
           engineCode: vehicle.engineCode ?? "",
@@ -79,10 +86,13 @@ export function VehicleForm({ vehicle, customers, defaultCustomerId }: VehicleFo
           customerId: vehicle.customerId,
         }
       : {
+          kind: "ROAD",
           fuelType: "GASOLINE",
           customerId: defaultCustomerId ?? "",
         },
   })
+
+  const usage = getUsageInfo(watch("kind"))
 
   const onSubmit = (data: VehicleInput) => {
     startTransition(async () => {
@@ -113,19 +123,12 @@ export function VehicleForm({ vehicle, customers, defaultCustomerId }: VehicleFo
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="customerId">Cliente *</Label>
-              <Select
-                defaultValue={vehicle?.customerId ?? defaultCustomerId ?? ""}
-                onValueChange={(v) => setValue("customerId", v)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Selecionar cliente" />
-                </SelectTrigger>
-                <SelectContent>
-                  {customers.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <CustomerPicker
+                id="customerId"
+                customers={customers}
+                value={watch("customerId") ?? ""}
+                onChange={(customerId) => setValue("customerId", customerId, { shouldValidate: true })}
+              />
               {errors.customerId && <p className="text-xs text-destructive">{errors.customerId.message}</p>}
             </div>
 
@@ -145,6 +148,20 @@ export function VehicleForm({ vehicle, customers, defaultCustomerId }: VehicleFo
               <Label htmlFor="model">Modelo *</Label>
               <Input id="model" placeholder="Corolla" {...register("model")} />
               {errors.model && <p className="text-xs text-destructive">{errors.model.message}</p>}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="kind">Tipo</Label>
+              <Select defaultValue={vehicle?.kind ?? "ROAD"} onValueChange={(v) => setValue("kind", v as VehicleKind)}>
+                <SelectTrigger id="kind">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {kinds.map((k) => (
+                    <SelectItem key={k.value} value={k.value}>{k.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-2">
@@ -192,8 +209,8 @@ export function VehicleForm({ vehicle, customers, defaultCustomerId }: VehicleFo
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="mileage">Quilometragem</Label>
-              <Input id="mileage" type="number" placeholder="50000" {...register("mileage")} />
+              <Label htmlFor="mileage">{usage.label}</Label>
+              <Input id="mileage" type="number" min="0" placeholder={usage.unit} {...register("mileage")} />
             </div>
 
             <div className="space-y-2">

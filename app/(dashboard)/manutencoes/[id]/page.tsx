@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { decimalToNumber, formatCurrency, formatDate } from "@/lib/utils"
+import { formatUsage } from "@/lib/vehicle-usage"
 import { JobStatusBadge } from "@/components/manutencoes/job-status-badge"
 import { QuoteStatusButton } from "@/components/orcamentos/quote-status-button"
 import { SendQuoteButton } from "@/components/orcamentos/send-quote-button"
@@ -115,11 +116,11 @@ export default async function FolhaServicoPage({ params }: { params: Promise<{ i
           <span className="flex items-center gap-1"><Calendar className="h-3 w-3" />{formatDate(record.date)}</span>
           {!!record.mileage && (
             <span className="flex items-center gap-1">
-              <Gauge className="h-3 w-3" />{record.mileage.toLocaleString("pt-PT")} km
+              <Gauge className="h-3 w-3" />{formatUsage(record.mileage, vehicle.kind)}
             </span>
           )}
           {record.technician?.name && <span>{record.technician.name}</span>}
-          <NextServiceInfo next={record} currentMileage={null} />
+          <NextServiceInfo next={record} currentMileage={null} kind={vehicle.kind} />
         </div>
       </Card>
 

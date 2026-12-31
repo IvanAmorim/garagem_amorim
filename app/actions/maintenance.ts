@@ -199,7 +199,7 @@ export async function getMaintenanceRecords(filters?: {
     },
     include: {
       customer: { select: { id: true, name: true } },
-      vehicle: { select: { id: true, plate: true, brand: true, model: true } },
+      vehicle: { select: { id: true, plate: true, brand: true, model: true, kind: true } },
       technician: { select: { id: true, name: true } },
       quote: {
         select: {

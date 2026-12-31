@@ -1,5 +1,7 @@
 "use client"
 
+import { CustomerPicker } from "@/components/seletores/customer-picker"
+import { VehiclePicker } from "@/components/seletores/vehicle-picker"
 import { useEffect, useTransition, useState } from "react"
 import { PreviousServiceParts } from "@/components/pecas/previous-service-parts"
 import { useRouter } from "next/navigation"
@@ -19,11 +21,11 @@ import { PartsList, type NewPart, type PartsListItem } from "@/components/pecas/
 import {
   MAINTENANCE_TYPES,
   MAINTENANCE_TYPE_INFO,
-  SERVICE_INTERVAL_KM,
   defaultNextServiceDate,
   isRecurringService,
   type MaintenanceTypeValue,
 } from "@/lib/maintenance"
+import { formatUsage, getUsageInfo, type VehicleKind } from "@/lib/vehicle-usage"
 import { toast } from "@/hooks/use-toast"
 
 interface InitialData {
@@ -45,8 +47,8 @@ interface InitialData {
 const toDateInput = (date: Date) => new Date(date).toISOString().split("T")[0]
 
 interface MaintenanceFormProps {
-  customers: { id: string; name: string }[]
-  vehicles: { id: string; plate: string; brand: string; model: string; customerId: string; mileage: number | null }[]
+  customers: { id: string; name: string; phone?: string | null }[]
+  vehicles: { id: string; plate: string; brand: string; model: string; customerId: string; mileage: number | null; kind: VehicleKind }[]
   technicians: { id: string; name: string | null }[]
   quotes: { id: string; number: string; customerId: string; vehicleId: string | null }[]
   defaultCustomerId?: string
@@ -88,9 +90,8 @@ export function MaintenanceForm({
   })
   const recurring = isRecurringService(selectedType)
 
-  const filteredVehicles = vehicles.filter(
-    (v) => !selectedCustomerId || v.customerId === selectedCustomerId
-  )
+  // Veículos criados aqui mesmo: a página ainda não os conhece.
+  const [createdVehicles, setCreatedVehicles] = useState<MaintenanceFormProps["vehicles"]>([])
 
   // Filter quotes by customer and vehicle (quotes with no vehicle are shown for any vehicle)
   const filteredQuotes = quotes.filter((q) => {
@@ -136,16 +137,19 @@ export function MaintenanceForm({
 
   const date = watch("date")
   const mileage = Number(watch("mileage")) || 0
-  const lastMileage = vehicles.find((v) => v.id === selectedVehicleId)?.mileage ?? null
+  const selectedVehicle = [...vehicles, ...createdVehicles].find((v) => v.id === selectedVehicleId)
+  const lastMileage = selectedVehicle?.mileage ?? null
+  const usage = getUsageInfo(selectedVehicle?.kind)
+  const serviceInterval = usage.serviceInterval
 
-  // Próxima revisão proposta a partir da data e dos km atuais, até ser alterada à mão.
+  // Próxima revisão proposta a partir da data e do contador atual, até ser alterada à mão.
   useEffect(() => {
     if (!recurring) return
     if (!nextEdited.date && date) setValue("nextServiceDate", defaultNextServiceDate(date))
     if (!nextEdited.mileage) {
-      setValue("nextServiceMileage", mileage ? mileage + SERVICE_INTERVAL_KM : ("" as never))
+      setValue("nextServiceMileage", mileage ? mileage + serviceInterval : ("" as never))
     }
-  }, [recurring, date, mileage, nextEdited, setValue])
+  }, [recurring, date, mileage, serviceInterval, nextEdited, setValue])
 
   const addParts = (added: NewPart[]) =>
     setParts((list) => [...list, ...added.map((part) => ({ ...part, key: crypto.randomUUID() }))])
@@ -204,41 +208,33 @@ export function MaintenanceForm({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Cliente *</Label>
-              <Select
-                defaultValue={initialData?.customerId ?? defaultCustomerId ?? ""}
-                onValueChange={(v) => {
-                  setValue("customerId", v)
+              <CustomerPicker
+                customers={customers}
+                value={selectedCustomerId}
+                onChange={(v) => {
+                  setValue("customerId", v, { shouldValidate: true })
                   setSelectedCustomerId(v)
                   setValue("vehicleId", "")
                   setSelectedVehicleId("")
                   setLinkedQuoteId("none")
                 }}
-              >
-                <SelectTrigger><SelectValue placeholder="Selecionar cliente" /></SelectTrigger>
-                <SelectContent>
-                  {customers.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              />
               {errors.customerId && <p className="text-xs text-destructive">{errors.customerId.message}</p>}
             </div>
 
             <div className="space-y-2">
               <Label>Veículo *</Label>
-              <Select
-                defaultValue={initialData?.vehicleId ?? defaultVehicleId ?? ""}
-                onValueChange={(v) => {
-                  setValue("vehicleId", v)
+              <VehiclePicker
+                vehicles={vehicles}
+                customerId={selectedCustomerId}
+                value={selectedVehicleId}
+                onCreated={(vehicle) => setCreatedVehicles((list) => [...list, { mileage: null, kind: "ROAD", ...vehicle }])}
+                onChange={(v) => {
+                  setValue("vehicleId", v, { shouldValidate: true })
                   setSelectedVehicleId(v)
                   setLinkedQuoteId("none")
                 }}
-              >
-                <SelectTrigger><SelectValue placeholder="Selecionar veículo" /></SelectTrigger>
-                <SelectContent>
-                  {filteredVehicles.map((v) => (
-                    <SelectItem key={v.id} value={v.id}>{v.plate} - {v.brand} {v.model}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              />
               {errors.vehicleId && <p className="text-xs text-destructive">{errors.vehicleId.message}</p>}
             </div>
 
@@ -264,11 +260,11 @@ export function MaintenanceForm({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="mileage">Quilometragem Atual{recurring ? " *" : ""}</Label>
-              <Input id="mileage" type="number" min="0" placeholder="50000" {...register("mileage")} />
+              <Label htmlFor="mileage">{usage.currentLabel}{recurring ? " *" : ""}</Label>
+              <Input id="mileage" type="number" min="0" placeholder={usage.unit} {...register("mileage")} />
               {lastMileage != null && (
                 <p className="text-xs text-muted-foreground">
-                  Último registo: {lastMileage.toLocaleString("pt-PT")} km
+                  Último registo: {formatUsage(lastMileage, selectedVehicle?.kind)}
                 </p>
               )}
               {errors.mileage && <p className="text-xs text-destructive">{errors.mileage.message}</p>}
@@ -321,7 +317,7 @@ export function MaintenanceForm({
               Próxima Revisão
             </CardTitle>
             <p className="text-xs text-muted-foreground">
-              Proposta: 1 ano e {SERVICE_INTERVAL_KM.toLocaleString("pt-PT")} km depois desta. Confirme ou altere.
+              Proposta: 1 ano e {formatUsage(serviceInterval, selectedVehicle?.kind)} depois desta. Confirme ou altere.
             </p>
           </CardHeader>
           <CardContent>
@@ -340,7 +336,7 @@ export function MaintenanceForm({
                 )}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="nextServiceMileage">Quilometragem</Label>
+                <Label htmlFor="nextServiceMileage">{usage.label}</Label>
                 <Input
                   id="nextServiceMileage"
                   type="number"

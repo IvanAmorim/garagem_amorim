@@ -4,6 +4,8 @@ import { Sidebar } from "@/components/layout/sidebar"
 import { BottomNav } from "@/components/layout/bottom-nav"
 import { Header } from "@/components/layout/header"
 import { SuggestionButton } from "@/components/sugestoes/suggestion-button"
+import { OfflineSync } from "@/components/offline/offline-sync"
+import { InstallPrompt } from "@/components/offline/install-prompt"
 
 export default async function DashboardLayout({
   children,
@@ -24,6 +26,8 @@ export default async function DashboardLayout({
         <main className="flex-1 overflow-y-auto pb-20">
           {children}
         </main>
+        <OfflineSync />
+        <InstallPrompt />
         <SuggestionButton />
         <BottomNav />
       </div>

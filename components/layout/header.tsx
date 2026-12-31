@@ -1,6 +1,8 @@
 "use client"
 
 import { signOut, useSession } from "next-auth/react"
+import { clearOfflineData } from "@/lib/offline/store"
+import { flushOutbox } from "@/lib/offline/sync"
 import { LogOut, Settings, Bell, ShieldCheck, Lightbulb } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -75,7 +77,7 @@ export function Header({ title }: HeaderProps) {
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 className="text-destructive cursor-pointer"
-                onClick={() => signOut({ callbackUrl: "/login" })}
+                onClick={() => flushOutbox().then(clearOfflineData).then(() => signOut({ callbackUrl: "/login" }))}
               >
                 <LogOut className="mr-2 h-4 w-4" />
                 Sair

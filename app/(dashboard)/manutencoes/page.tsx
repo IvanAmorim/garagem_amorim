@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Plus, Search, Wrench, ShoppingCart, ClipboardList, Gauge, Calendar, User, Package, FileText, StickyNote, Edit } from "lucide-react"
 import Link from "next/link"
 import { formatDate, formatCurrency } from "@/lib/utils"
+import { formatUsage } from "@/lib/vehicle-usage"
 import type { Metadata } from "next"
 import { DeleteMaintenanceButton } from "@/components/manutencoes/delete-maintenance-button"
 import { MaintenanceStatusButton } from "@/components/manutencoes/maintenance-status-button"
@@ -199,10 +200,10 @@ export default async function ManutencoesPage({
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground border-t pt-2">
                     {!!record.mileage && (
                       <span className="flex items-center gap-1">
-                        <Gauge className="h-3 w-3" />{record.mileage.toLocaleString("pt-PT")} km
+                        <Gauge className="h-3 w-3" />{formatUsage(record.mileage, record.vehicle.kind)}
                       </span>
                     )}
-                    <NextServiceInfo next={record} currentMileage={null} />
+                    <NextServiceInfo next={record} currentMileage={null} kind={record.vehicle.kind} />
                     {record.technician && (
                       <span className="flex items-center gap-1">
                         <User className="h-3 w-3" />{record.technician.name}

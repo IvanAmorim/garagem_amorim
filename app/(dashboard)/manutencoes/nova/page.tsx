@@ -20,8 +20,8 @@ export default async function NovaManutencaoPage({
   const { vehicleId, customerId } = await searchParams
 
   const [customers, vehicles, technicians, quotes] = await Promise.all([
-    db.customer.findMany({ select: { id: true, name: true }, where: { status: "ACTIVE" }, orderBy: { name: "asc" } }),
-    db.vehicle.findMany({ select: { id: true, plate: true, brand: true, model: true, customerId: true, mileage: true }, orderBy: { plate: "asc" } }),
+    db.customer.findMany({ select: { id: true, name: true, phone: true }, where: { status: "ACTIVE" }, orderBy: { name: "asc" } }),
+    db.vehicle.findMany({ select: { id: true, plate: true, brand: true, model: true, customerId: true, mileage: true, kind: true }, orderBy: { plate: "asc" } }),
     db.user.findMany({ select: { id: true, name: true }, where: { role: { in: ["ADMIN", "MECHANIC"] } }, orderBy: { name: "asc" } }),
     db.quote.findMany({ select: { id: true, number: true, customerId: true, vehicleId: true }, where: { status: { in: ["IN_PROGRESS", "DRAFT"] } }, orderBy: { createdAt: "desc" } }),
   ])

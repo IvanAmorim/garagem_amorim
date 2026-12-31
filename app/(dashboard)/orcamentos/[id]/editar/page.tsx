@@ -18,7 +18,7 @@ export default async function EditarOrcamentoPage({ params }: { params: Promise<
   const { id } = await params
   const [quote, customers, vehicles] = await Promise.all([
     getQuote(id),
-    db.customer.findMany({ select: { id: true, name: true }, where: { status: "ACTIVE" }, orderBy: { name: "asc" } }),
+    db.customer.findMany({ select: { id: true, name: true, phone: true }, where: { status: "ACTIVE" }, orderBy: { name: "asc" } }),
     db.vehicle.findMany({ select: { id: true, plate: true, brand: true, model: true, customerId: true }, orderBy: { plate: "asc" } }),
   ])
 

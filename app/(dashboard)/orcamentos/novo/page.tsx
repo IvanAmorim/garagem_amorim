@@ -20,7 +20,7 @@ export default async function NovoOrcamentoPage({
   const { vehicleId, customerId } = await searchParams
 
   const [customers, vehicles, settings] = await Promise.all([
-    db.customer.findMany({ select: { id: true, name: true }, where: { status: "ACTIVE" }, orderBy: { name: "asc" } }),
+    db.customer.findMany({ select: { id: true, name: true, phone: true }, where: { status: "ACTIVE" }, orderBy: { name: "asc" } }),
     db.vehicle.findMany({ select: { id: true, plate: true, brand: true, model: true, customerId: true }, orderBy: { plate: "asc" } }),
     db.workshopSettings.findFirst(),
   ])

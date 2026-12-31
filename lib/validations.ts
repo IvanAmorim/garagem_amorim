@@ -1,5 +1,11 @@
 import { z } from "zod"
+import { VEHICLE_KINDS } from "@/lib/vehicle-usage"
 import { MAINTENANCE_TYPES, isRecurringService } from "@/lib/maintenance"
+
+// Um campo numérico vazio chega como "" e o coerce transformava-o em 0.
+const emptyToUndefined = (value: unknown) => (value === "" || value === null ? undefined : value)
+const optionalInt = z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).optional())
+const optionalNumber = z.preprocess(emptyToUndefined, z.coerce.number().min(0).optional())
 
 export const loginSchema = z.object({
   email: z.string().email("Email inválido"),
@@ -37,7 +43,8 @@ export const vehicleSchema = z.object({
   model: z.string().min(1, "Modelo obrigatório"),
   year: z.coerce.number().int().min(1900).max(new Date().getFullYear() + 1).optional(),
   vin: z.string().optional(),
-  mileage: z.coerce.number().int().min(0).optional(),
+  mileage: optionalInt,
+  kind: z.enum(VEHICLE_KINDS).default("ROAD"),
   fuelType: z.enum(["GASOLINE", "DIESEL", "ELECTRIC", "HYBRID", "LPG", "OTHER"]).default("GASOLINE"),
   transmissionType: z.enum(["MANUAL", "AUTOMATIC", "CVT", "OTHER"]).optional(),
   engineCode: z.string().optional(),
@@ -94,11 +101,6 @@ export const quoteSchema = z.object({
   terms: z.string().optional(),
 })
 
-// Um campo numérico vazio chega como "" e o coerce transformava-o em 0.
-const emptyToUndefined = (value: unknown) => (value === "" || value === null ? undefined : value)
-const optionalInt = z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).optional())
-const optionalNumber = z.preprocess(emptyToUndefined, z.coerce.number().min(0).optional())
-
 export const maintenanceSchema = z
   .object({
     customerId: z.string().min(1, "Cliente obrigatório"),
@@ -116,14 +118,14 @@ export const maintenanceSchema = z
   })
   .refine((data) => !isRecurringService(data.type) || data.mileage !== undefined, {
     path: ["mileage"],
-    message: "Indique a quilometragem atual do veículo",
+    message: "Indique a quilometragem ou as horas de trabalho atuais",
   })
   .refine(
     (data) =>
       data.mileage === undefined ||
       data.nextServiceMileage === undefined ||
       data.nextServiceMileage > data.mileage,
-    { path: ["nextServiceMileage"], message: "Deve ser superior à quilometragem atual" }
+    { path: ["nextServiceMileage"], message: "Deve ser superior ao valor atual" }
   )
   .refine((data) => !data.nextServiceDate || data.nextServiceDate > data.date, {
     path: ["nextServiceDate"],

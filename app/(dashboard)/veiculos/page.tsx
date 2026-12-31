@@ -7,6 +7,7 @@ import { Plus, Search, Car, Fuel } from "lucide-react"
 import Link from "next/link"
 import { getFuelTypeLabel } from "@/lib/utils"
 import type { Metadata } from "next"
+import { formatUsage } from "@/lib/vehicle-usage"
 import { VehicleActions } from "@/components/veiculos/vehicle-actions"
 import { NextServiceInfo } from "@/components/veiculos/next-service"
 
@@ -82,7 +83,7 @@ export default async function VeiculosPage({
                       {v.customer.name}
                     </Link>
                     {!!v.mileage && (
-                      <span className="text-xs text-muted-foreground">{v.mileage.toLocaleString("pt-PT")} km</span>
+                      <span className="text-xs text-muted-foreground">{formatUsage(v.mileage, v.kind)}</span>
                     )}
                   </div>
                   <div className="flex gap-2 mt-1.5 text-xs text-muted-foreground">
@@ -91,7 +92,7 @@ export default async function VeiculosPage({
                     <span>{v._count.quotes} orçamentos</span>
                   </div>
                   <div className="mt-1.5 empty:hidden">
-                    <NextServiceInfo next={v.maintenanceRecords[0]} currentMileage={v.mileage} />
+                    <NextServiceInfo next={v.maintenanceRecords[0]} currentMileage={v.mileage} kind={v.kind} />
                   </div>
                 </div>
                 <VehicleActions vehicleId={v.id} vehiclePlate={v.plate} />
