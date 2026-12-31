@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Plus, Search, Wrench, ShoppingCart, Gauge, Calendar, User, Package, FileText, StickyNote, Edit } from "lucide-react"
+import { Plus, Search, Wrench, ShoppingCart, ClipboardList, Gauge, Calendar, User, Package, FileText, StickyNote, Edit } from "lucide-react"
 import Link from "next/link"
 import { formatDate, formatCurrency, decimalToNumber, getQuoteStatusLabel } from "@/lib/utils"
 import type { Metadata } from "next"
@@ -86,7 +86,9 @@ export default async function ManutencoesPage({
                         <Wrench className="h-4 w-4 text-primary" />
                       </div>
                       <div>
-                        <p className="font-medium text-sm">{record.customer.name}</p>
+                        <Link href={`/manutencoes/${record.id}`} className="font-medium text-sm hover:text-primary block">
+                          {record.customer.name}
+                        </Link>
                         <Link href={`/veiculos/${record.vehicle.id}`} className="text-xs text-primary hover:underline">
                           {record.vehicle.plate} · {record.vehicle.brand} {record.vehicle.model}
                         </Link>
@@ -118,10 +120,10 @@ export default async function ManutencoesPage({
                   </div>
 
                   {/* Work done */}
-                  <div>
+                  <Link href={`/manutencoes/${record.id}`} className="block group">
                     <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-0.5">Trabalho efetuado</p>
-                    <p className="text-sm">{record.description}</p>
-                  </div>
+                    <p className="text-sm group-hover:text-primary">{record.description}</p>
+                  </Link>
 
                   {/* Materials from linked quote */}
                   {quoteItems.length > 0 && (
@@ -213,6 +215,9 @@ export default async function ManutencoesPage({
                       <span>{displayHours}h registadas{quoteHours > 0 ? " (orçamento)" : ""}</span>
                     )}
                     <span className="flex items-center gap-3 ml-auto">
+                      <Link href={`/manutencoes/${record.id}`} className="flex items-center gap-1 text-primary font-medium hover:underline">
+                        <ClipboardList className="h-3 w-3" />Folha de serviço
+                      </Link>
                       <Link href={`/pedido-pecas?manutencao=${record.id}`} className="flex items-center gap-1 text-primary hover:underline">
                         <ShoppingCart className="h-3 w-3" />
                         {record.partsRequestItems.length > 0 ? "Pedido de peças" : "Criar pedido de peças"}

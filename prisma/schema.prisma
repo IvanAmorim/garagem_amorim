@@ -369,6 +369,16 @@ model UploadedDocument {
 
   extractedItems ExtractedInvoiceItem[]
   quoteItems     QuoteItem[]            @relation("QuoteItemDocument")
+  image          UploadedDocumentImage?
+}
+
+// Imagem da fatura tal como foi enviada para leitura. Fica numa tabela à parte
+// para as consultas de documentos não carregarem os bytes.
+model UploadedDocumentImage {
+  documentId String           @id
+  document   UploadedDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  mimeType   String
+  data       Bytes
 }
 
 // ============ EXTRACTED INVOICE ITEMS (OCR) ============

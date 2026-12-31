@@ -32,7 +32,7 @@ export async function getAllExtractedItems(status?: string) {
   return db.extractedInvoiceItem.findMany({
     where: status && status !== "ALL" ? { status: status as never } : undefined,
     include: {
-      uploadedDocument: true,
+      uploadedDocument: { include: { image: { select: { documentId: true } } } },
       customer: { select: { id: true, name: true } },
       vehicle: { select: { id: true, plate: true, brand: true, model: true } },
       quote: { select: { id: true, number: true } },

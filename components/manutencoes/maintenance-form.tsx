@@ -195,7 +195,7 @@ export function MaintenanceForm({
         })
         if (result.success) {
           toast({ title: "Manutenção atualizada" })
-          router.push("/manutencoes")
+          router.push(`/manutencoes/${initialData.id}`)
           router.refresh()
         } else {
           toast({ title: "Erro", description: result.error, variant: "destructive" })
@@ -212,13 +212,8 @@ export function MaintenanceForm({
           quoteId: createQuote ? undefined : resolvedQuoteId,
         })
         if (result.success) {
-          toast({ title: "Manutenção registada" })
-          if (createQuote && result.data?.quoteId) {
-            toast({ title: "Orçamento criado automaticamente", description: "A abrir o orçamento..." })
-            router.push(`/orcamentos/${result.data.quoteId}`)
-          } else {
-            router.push("/manutencoes")
-          }
+          toast({ title: "Manutenção registada", description: "A abrir a folha de serviço..." })
+          router.push(`/manutencoes/${result.data.id}`)
         } else {
           toast({ title: "Erro", description: result.error, variant: "destructive" })
         }

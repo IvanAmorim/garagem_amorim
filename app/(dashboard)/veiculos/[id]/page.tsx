@@ -227,8 +227,8 @@ export default async function VeiculoDetailPage({ params }: { params: Promise<{ 
                               <FileText className="h-3 w-3" />{m.quote.number}
                             </Link>
                           )}
-                          <Link href={`/manutencoes/${m.id}/editar`} className="text-primary hover:underline">
-                            Editar
+                          <Link href={`/manutencoes/${m.id}`} className="text-primary hover:underline">
+                            Folha de serviço
                           </Link>
                           <MaintenanceStatusButton id={m.id} completed={m.status === "COMPLETED"} />
                         </span>

@@ -49,7 +49,7 @@ export default async function EditarManutencaoPage({
     <div className="p-4 lg:p-6 space-y-4 max-w-2xl">
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="icon-sm" asChild>
-          <Link href="/manutencoes"><ArrowLeft className="h-4 w-4" /></Link>
+          <Link href={`/manutencoes/${id}`}><ArrowLeft className="h-4 w-4" /></Link>
         </Button>
         <div>
           <h1 className="text-xl font-bold">Editar Manutenção</h1>

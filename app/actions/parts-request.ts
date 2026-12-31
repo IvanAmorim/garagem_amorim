@@ -13,7 +13,7 @@ async function requireAuth() {
 
 function revalidatePartsRequest() {
   revalidatePath("/pedido-pecas")
-  revalidatePath("/manutencoes")
+  revalidatePath("/manutencoes", "layout")
 }
 
 export async function addPartsRequestItems(

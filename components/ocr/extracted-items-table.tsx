@@ -49,6 +49,7 @@ interface ExtractedItem {
     uploadedAt: Date
     invoiceRef: string | null
     invoiceDate: Date | null
+    hasImage?: boolean
   }
 }
 
@@ -413,7 +414,17 @@ export function ExtractedItemsTable({
                         {item.uploadedDocument.invoiceDate && (
                           <span>{formatDate(item.uploadedDocument.invoiceDate)}</span>
                         )}
-                        <span className="opacity-60">{item.uploadedDocument.name}</span>
+                        {item.uploadedDocument.hasImage ? (
+                          <a
+                            href={`/api/faturas/${item.uploadedDocumentId}`}
+                            target="_blank"
+                            className="text-primary hover:underline"
+                          >
+                            Ver fatura
+                          </a>
+                        ) : (
+                          <span className="opacity-60">{item.uploadedDocument.name}</span>
+                        )}
 
                         {item.customer && (
                           <span className="flex items-center gap-1">

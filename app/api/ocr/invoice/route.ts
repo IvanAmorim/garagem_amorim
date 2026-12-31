@@ -37,12 +37,11 @@ export async function POST(request: NextRequest) {
     // Extract items via OCR
     const ocrResult = await openAiOcrExtract(buffer, mimeType)
 
-    const documentUrl = `/uploads/${Date.now()}-${file.name}`
 
     const uploadedDoc = await db.uploadedDocument.create({
       data: {
         name: file.name,
-        url: documentUrl,
+        url: "",
         mimeType: file.type,
         size: file.size,
         quoteId: quoteId || null,
@@ -52,6 +51,7 @@ export async function POST(request: NextRequest) {
           : ocrResult.documentDate
             ? new Date(ocrResult.documentDate)
             : null,
+        image: { create: { mimeType, data: new Uint8Array(buffer) } },
       },
     })
 

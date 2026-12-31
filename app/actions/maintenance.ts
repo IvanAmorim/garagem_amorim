@@ -38,8 +38,30 @@ function toRecordData(data: ParsedMaintenance) {
   }
 }
 
+async function createDraftQuote(record: {
+  customerId: string
+  vehicleId: string
+  description: string
+}): Promise<string> {
+  const settings = await db.workshopSettings.findFirst()
+  const number = await generateNextQuoteNumber(settings?.quotePrefix ?? "ORC")
+  const quote = await db.quote.create({
+    data: {
+      number,
+      customerId: record.customerId,
+      vehicleId: record.vehicleId,
+      status: "DRAFT",
+      taxRate: settings?.defaultTaxRate ?? 23,
+      laborHourRate: settings?.laborHourRate ?? 50,
+      notes: `Manutenção: ${record.description}`,
+      terms: settings?.defaultTerms,
+    },
+  })
+  return quote.id
+}
+
 function revalidateMaintenance(vehicleId: string, customerId: string) {
-  revalidatePath("/manutencoes")
+  revalidatePath("/manutencoes", "layout")
   revalidatePath("/veiculos")
   revalidatePath(`/veiculos/${vehicleId}`)
   revalidatePath(`/clientes/${customerId}`)
@@ -56,28 +78,7 @@ export async function createMaintenance(
   let quoteId: string | undefined
 
   if (data.createQuote) {
-    const settings = await db.workshopSettings.findFirst()
-    const prefix = settings?.quotePrefix ?? "ORC"
-    const number = await generateNextQuoteNumber(prefix)
-
-    const quote = await db.quote.create({
-      data: {
-        number,
-        customerId: parsed.data.customerId,
-        vehicleId: parsed.data.vehicleId,
-        status: "DRAFT",
-        taxRate: settings?.defaultTaxRate ?? 23,
-        laborHourRate: settings?.laborHourRate ?? 50,
-        discount: 0,
-        subtotal: 0,
-        taxAmount: 0,
-        total: 0,
-        notes: `Manutenção: ${parsed.data.description}`,
-        terms: settings?.defaultTerms,
-      },
-    })
-
-    quoteId = quote.id
+    quoteId = await createDraftQuote(parsed.data)
   }
 
   const record = await db.maintenanceRecord.create({
@@ -113,6 +114,33 @@ export async function updateMaintenance(id: string, data: MaintenanceInput): Pro
   })
 
   revalidateMaintenance(parsed.data.vehicleId, parsed.data.customerId)
+  return { success: true, data: undefined }
+}
+
+// A folha de serviço regista material e mão de obra no orçamento da manutenção;
+// se ainda não houver um, cria-o em rascunho.
+export async function ensureMaintenanceQuote(id: string): Promise<ActionResult<{ quoteId: string }>> {
+  await requireAuth()
+  const record = await db.maintenanceRecord.findUnique({
+    where: { id },
+    select: { quoteId: true, customerId: true, vehicleId: true, description: true },
+  })
+  if (!record) return { success: false, error: "Manutenção não encontrada" }
+  if (record.quoteId) return { success: true, data: { quoteId: record.quoteId } }
+
+  const quoteId = await createDraftQuote(record)
+  await db.maintenanceRecord.update({ where: { id }, data: { quoteId } })
+  revalidateMaintenance(record.vehicleId, record.customerId)
+  return { success: true, data: { quoteId } }
+}
+
+export async function updateMaintenanceNotes(id: string, notes: string): Promise<ActionResult> {
+  await requireAuth()
+  if (typeof notes !== "string" || notes.length > 20000) {
+    return { success: false, error: "Dados inválidos" }
+  }
+  await db.maintenanceRecord.update({ where: { id }, data: { notes: notes.trim() || null } })
+  revalidatePath(`/manutencoes/${id}`)
   return { success: true, data: undefined }
 }
 
