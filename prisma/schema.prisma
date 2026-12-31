@@ -334,6 +334,8 @@ model PartsRequestItem {
   reference           String?
   quantity            Decimal           @default(1) @db.Decimal(10, 3)
   purchased           Boolean           @default(false)
+  // Material que já existe em stock: entra na lista do serviço mas não é para comprar.
+  fromStock           Boolean           @default(false)
   createdAt           DateTime          @default(now())
 
   @@index([maintenanceRecordId])

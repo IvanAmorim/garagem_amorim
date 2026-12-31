@@ -90,6 +90,7 @@ export default async function EditarManutencaoPage({
               reference: item.reference,
               quantity: Number(item.quantity),
               purchased: item.purchased,
+                    fromStock: item.fromStock,
             }))}
           />
         </CardContent>

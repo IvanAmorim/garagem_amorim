@@ -136,6 +136,7 @@ export const partsRequestItemSchema = z.object({
   description: z.string().trim().min(1, "Descrição obrigatória").max(200),
   reference: z.string().trim().max(100).optional(),
   quantity: z.coerce.number().positive().max(9999).default(1),
+  fromStock: z.boolean().optional(),
 })
 
 export type PartsRequestItemInput = z.input<typeof partsRequestItemSchema>
