@@ -21,6 +21,7 @@ export async function getUnassignedItems() {
       customer: { select: { id: true, name: true } },
       vehicle: { select: { id: true, plate: true, brand: true, model: true } },
       quote: { select: { id: true, number: true } },
+      stockItem: { select: { id: true, name: true } },
       maintenanceRecord: { select: { id: true, description: true, date: true } },
     },
     orderBy: { createdAt: "desc" },
@@ -36,6 +37,7 @@ export async function getAllExtractedItems(status?: string) {
       customer: { select: { id: true, name: true } },
       vehicle: { select: { id: true, plate: true, brand: true, model: true } },
       quote: { select: { id: true, number: true } },
+      stockItem: { select: { id: true, name: true } },
       maintenanceRecord: { select: { id: true, description: true, date: true } },
     },
     orderBy: { createdAt: "desc" },
@@ -137,6 +139,83 @@ export async function ignoreInvoiceItem(id: string): Promise<ActionResult> {
   return { success: true, data: undefined }
 }
 
+export async function restoreInvoiceItem(id: string): Promise<ActionResult> {
+  await requireAuth()
+  const { count } = await db.extractedInvoiceItem.updateMany({
+    where: { id, status: "IGNORED" },
+    data: { status: "UNASSIGNED" },
+  })
+  if (count === 0) return { success: false, error: "Este artigo já não está ignorado" }
+  revalidatePath("/pecas-por-atribuir")
+  return { success: true, data: undefined }
+}
+
+// Material de fatura que fica na oficina: dá entrada num artigo de stock
+// existente ou cria um novo, e a linha fica atribuída a esse artigo.
+export async function addInvoiceItemToStock(
+  id: string,
+  stockItemId?: string
+): Promise<ActionResult<{ name: string; quantity: number }>> {
+  await requireAuth()
+
+  const result = await db.$transaction(async (tx) => {
+    // Dois toques seguidos não podem dar entrada duas vezes.
+    const { count } = await tx.extractedInvoiceItem.updateMany({
+      where: { id, status: "UNASSIGNED" },
+      data: { status: "ASSIGNED" },
+    })
+    if (count === 0) return null
+
+    const line = await tx.extractedInvoiceItem.findUniqueOrThrow({
+      where: { id },
+      include: { uploadedDocument: { select: { invoiceRef: true, supplierName: true } } },
+    })
+    const costPrice = line.purchaseUnitPrice ?? line.unitPrice
+
+    const existing = stockItemId ? await tx.stockItem.findUnique({ where: { id: stockItemId } }) : null
+    if (stockItemId && !existing) throw new Error("Artigo de stock não encontrado")
+    const item =
+      existing ??
+      (await tx.stockItem.create({
+        data: {
+          name: line.description,
+          supplierRef: line.reference,
+          supplier: line.uploadedDocument.supplierName,
+          costPrice,
+          salePrice: line.unitPrice,
+          quantity: 0,
+          status: "OUT_OF_STOCK",
+        },
+      }))
+
+    const quantity = Number(item.quantity) + Number(line.quantity)
+    await tx.stockItem.update({
+      where: { id: item.id },
+      data: {
+        quantity,
+        status: quantity <= 0 ? "OUT_OF_STOCK" : quantity <= Number(item.minQuantity) ? "LOW" : "AVAILABLE",
+      },
+    })
+    const invoiceRef = line.uploadedDocument.invoiceRef
+    await tx.stockMovement.create({
+      data: {
+        stockItemId: item.id,
+        type: "IN",
+        quantity: line.quantity,
+        notes: invoiceRef ? `Fatura ${invoiceRef}` : "Entrada por fatura",
+      },
+    })
+    await tx.extractedInvoiceItem.update({ where: { id }, data: { stockItemId: item.id } })
+    return { name: item.name, quantity }
+  })
+
+  if (!result) return { success: false, error: "Este artigo já não está por atribuir" }
+  revalidatePath("/pecas-por-atribuir")
+  revalidatePath("/stock", "layout")
+  revalidatePath("/dashboard")
+  return { success: true, data: result }
+}
+
 export async function updateExtractedItem(
   id: string,
   data: {
@@ -153,7 +232,8 @@ export async function updateExtractedItem(
   await requireAuth()
   await db.extractedInvoiceItem.update({
     where: { id },
-    data,
+    // Guardar é a revisão manual: o aviso da leitura automática deixa de se aplicar.
+    data: { ...data, needsReview: false, reviewReason: null },
   })
   revalidatePath("/pecas-por-atribuir")
   return { success: true, data: undefined }

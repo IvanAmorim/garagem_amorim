@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { Check, X, Edit2, Users, Car, FileText, Wrench, Tag, ToggleLeft, ToggleRight, AlertTriangle } from "lucide-react"
+import { Check, X, Edit2, Users, Car, FileText, Wrench, Tag, ToggleLeft, ToggleRight, AlertTriangle, Package, Undo2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -17,7 +17,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog"
-import { assignInvoiceItems, ignoreInvoiceItem, updateExtractedItem } from "@/app/actions/ocr"
+import { addInvoiceItemToStock, assignInvoiceItems, ignoreInvoiceItem, restoreInvoiceItem, updateExtractedItem } from "@/app/actions/ocr"
 import { toast } from "@/hooks/use-toast"
 import { formatCurrency, getInvoiceItemStatusLabel } from "@/lib/utils"
 import Link from "next/link"
@@ -43,6 +43,7 @@ interface ExtractedItem {
   customer: { id: string; name: string } | null
   vehicle: { id: string; plate: string; brand: string; model: string } | null
   quote: { id: string; number: string } | null
+  stockItem: { id: string; name: string } | null
   maintenanceRecord: { id: string; description: string; date: Date } | null
   uploadedDocument: {
     name: string
@@ -59,8 +60,11 @@ interface ExtractedItemsTableProps {
   vehicles: { id: string; plate: string; brand: string; model: string; customerId: string }[]
   quotes: { id: string; number: string; customerId: string; vehicleId: string | null }[]
   maintenanceRecords: { id: string; description: string; date: Date; vehicleId: string; customerId: string }[]
+  stockItems: { id: string; name: string; supplierRef: string | null }[]
   currentStatus?: string
 }
+
+const NEW_STOCK_ITEM = "NEW"
 
 const statusBadge = {
   UNASSIGNED: "warning" as const,
@@ -74,6 +78,7 @@ export function ExtractedItemsTable({
   vehicles,
   quotes,
   maintenanceRecords,
+  stockItems,
   currentStatus,
 }: ExtractedItemsTableProps) {
   const router = useRouter()
@@ -81,6 +86,8 @@ export function ExtractedItemsTable({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [showAssignDialog, setShowAssignDialog] = useState(false)
   const [showEditDialog, setShowEditDialog] = useState<ExtractedItem | null>(null)
+  const [stockDialogItem, setStockDialogItem] = useState<ExtractedItem | null>(null)
+  const [stockTarget, setStockTarget] = useState(NEW_STOCK_ITEM)
   // Per-item customerDiscountApplied toggle state
   const [discountApplied, setDiscountApplied] = useState<Record<string, boolean>>({})
 
@@ -158,6 +165,45 @@ export function ExtractedItemsTable({
   const handleIgnore = (id: string) => {
     startTransition(async () => {
       await ignoreInvoiceItem(id)
+      router.refresh()
+    })
+  }
+
+  const handleRestore = (id: string) => {
+    startTransition(async () => {
+      const result = await restoreInvoiceItem(id)
+      if (!result.success) toast({ title: "Erro", description: result.error, variant: "destructive" })
+      router.refresh()
+    })
+  }
+
+  const openStockDialog = (item: ExtractedItem) => {
+    const sameRef = item.reference ? stockItems.find((s) => s.supplierRef === item.reference) : undefined
+    setStockTarget(sameRef?.id ?? NEW_STOCK_ITEM)
+    setStockDialogItem(item)
+  }
+
+  const handleAddToStock = () => {
+    if (!stockDialogItem) return
+    startTransition(async () => {
+      const result = await addInvoiceItemToStock(
+        stockDialogItem.id,
+        stockTarget === NEW_STOCK_ITEM ? undefined : stockTarget
+      )
+      if (result.success) {
+        toast({
+          title: "Entrada em stock",
+          description: `${result.data.name}: ${result.data.quantity} em stock`,
+        })
+        setSelectedIds((prev) => {
+          const next = new Set(prev)
+          next.delete(stockDialogItem.id)
+          return next
+        })
+        setStockDialogItem(null)
+      } else {
+        toast({ title: "Erro", description: result.error, variant: "destructive" })
+      }
       router.refresh()
     })
   }
@@ -321,6 +367,14 @@ export function ExtractedItemsTable({
                               <Button
                                 variant="ghost"
                                 size="icon-sm"
+                                onClick={() => openStockDialog(item)}
+                                title="Adicionar ao stock"
+                              >
+                                <Package className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
                                 className="text-muted-foreground"
                                 onClick={() => handleIgnore(item.id)}
                                 disabled={isPending}
@@ -329,6 +383,17 @@ export function ExtractedItemsTable({
                                 <X className="h-3.5 w-3.5" />
                               </Button>
                             </>
+                          )}
+                          {item.status === "IGNORED" && (
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              onClick={() => handleRestore(item.id)}
+                              disabled={isPending}
+                              title="Repor em por atribuir"
+                            >
+                              <Undo2 className="h-3.5 w-3.5" />
+                            </Button>
                           )}
                         </div>
                       </div>
@@ -441,6 +506,11 @@ export function ExtractedItemsTable({
                             <FileText className="h-3 w-3" />{item.quote.number}
                           </Link>
                         )}
+                        {item.stockItem && (
+                          <Link href={`/stock/${item.stockItem.id}/editar`} className="flex items-center gap-1 text-primary hover:underline">
+                            <Package className="h-3 w-3" />{item.stockItem.name}
+                          </Link>
+                        )}
                         {item.maintenanceRecord && (
                           <span className="flex items-center gap-1">
                             <Wrench className="h-3 w-3" />
@@ -542,6 +612,42 @@ export function ExtractedItemsTable({
             >
               Confirmar Atribuição
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Stock Dialog */}
+      <Dialog open={!!stockDialogItem} onOpenChange={(o) => !o && setStockDialogItem(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Adicionar ao Stock</DialogTitle></DialogHeader>
+          {stockDialogItem && (
+            <div className="space-y-4">
+              <p className="text-sm">
+                <span className="font-medium">{stockDialogItem.quantity} × </span>
+                {stockDialogItem.description}
+              </p>
+              <div className="space-y-2">
+                <Label>Artigo de stock</Label>
+                <Select value={stockTarget} onValueChange={setStockTarget}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NEW_STOCK_ITEM}>Criar artigo novo</SelectItem>
+                    {stockItems.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name}{s.supplierRef ? ` (${s.supplierRef})` : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                A quantidade dá entrada no stock e o artigo deixa de estar por atribuir.
+              </p>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setStockDialogItem(null)}>Cancelar</Button>
+            <Button onClick={handleAddToStock} disabled={isPending}>Dar entrada</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
