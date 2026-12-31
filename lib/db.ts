@@ -6,6 +6,16 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined
 }
 
+// O pg trata hoje `sslmode=require` como `verify-full` e avisa em cada arranque
+// que isso muda na próxima versão maior; fixa-se o comportamento actual.
+function withExplicitSslMode(connectionString: string) {
+  const url = new URL(connectionString)
+  if (url.searchParams.get("sslmode") === "require") {
+    url.searchParams.set("sslmode", "verify-full")
+  }
+  return url.toString()
+}
+
 function createPrismaClient() {
   const connectionString = process.env.DATABASE_URL
   if (!connectionString) {
@@ -13,7 +23,7 @@ function createPrismaClient() {
   }
 
   const pool = new pg.Pool({
-    connectionString,
+    connectionString: withExplicitSslMode(connectionString),
     max: process.env.NODE_ENV === "production" ? 3 : 10,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 5000,

@@ -13,9 +13,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Scan,
+  ShieldCheck,
+  Lightbulb,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useState } from "react"
+import { useSession } from "next-auth/react"
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -28,9 +31,16 @@ const navItems = [
   { href: "/configuracoes", label: "Configurações", icon: Settings },
 ]
 
+const adminNavItems = [
+  { href: "/utilizadores", label: "Utilizadores", icon: ShieldCheck },
+  { href: "/sugestoes", label: "Sugestões", icon: Lightbulb },
+]
+
 export function Sidebar() {
   const pathname = usePathname()
   const [collapsed, setCollapsed] = useState(false)
+  const { data: session } = useSession()
+  const items = session?.user?.role === "ADMIN" ? [...navItems, ...adminNavItems] : navItems
 
   return (
     <aside
@@ -55,7 +65,7 @@ export function Sidebar() {
       {/* Navigation */}
       <nav className="flex-1 py-4 overflow-y-auto">
         <ul className="space-y-1 px-2">
-          {navItems.map((item) => {
+          {items.map((item) => {
             const isActive = pathname === item.href || pathname.startsWith(item.href + "/")
             return (
               <li key={item.href}>

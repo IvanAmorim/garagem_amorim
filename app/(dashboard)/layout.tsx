@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 import { Sidebar } from "@/components/layout/sidebar"
 import { BottomNav } from "@/components/layout/bottom-nav"
 import { Header } from "@/components/layout/header"
+import { SuggestionButton } from "@/components/sugestoes/suggestion-button"
 
 export default async function DashboardLayout({
   children,
@@ -23,6 +24,7 @@ export default async function DashboardLayout({
         <main className="flex-1 overflow-y-auto pb-20 lg:pb-6">
           {children}
         </main>
+        <SuggestionButton />
         <BottomNav />
       </div>
     </div>

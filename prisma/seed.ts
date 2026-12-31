@@ -11,27 +11,19 @@ const db = new PrismaClient({ adapter })
 async function main() {
   console.log("🌱 Seeding database...")
 
-  // Admin user
-  const hashedPassword = await bcrypt.hash("wuffeJ-femfam-remho4", 12)
+  // Credenciais do admin inicial vêm do ambiente, nunca do repositório.
+  const adminEmail = process.env.SEED_ADMIN_EMAIL
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD
+  if (!adminEmail || !adminPassword) {
+    throw new Error("Defina SEED_ADMIN_EMAIL e SEED_ADMIN_PASSWORD para correr o seed")
+  }
   const admin = await db.user.upsert({
-    where: { email: "pedrosamorim601@gmail.com" },
+    where: { email: adminEmail },
     update: {},
     create: {
-      name: "Pedro",
-      email: "pedrosamorim601@gmail.com",
-      password: hashedPassword,
-      role: "MECHANIC",
-    },
-  })
-
-  const hashedPassword2 = await bcrypt.hash("tavcaX-dyfveb-5zunju", 12)
-  const admin2 = await db.user.upsert({
-    where: { email: "ivanamorim65@gmail.com" },
-    update: {},
-    create: {
-      name: "Pedro",
-      email: "ivanamorim65@gmail.com",
-      password: hashedPassword,
+      name: "Admin",
+      email: adminEmail,
+      password: await bcrypt.hash(adminPassword, 12),
       role: "ADMIN",
     },
   })

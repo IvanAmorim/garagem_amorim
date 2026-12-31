@@ -1,9 +1,12 @@
 import OpenAI from "openai"
 import { z } from "zod"
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-})
+// Criado no primeiro uso: o build não deve depender da chave.
+let openaiClient: OpenAI | undefined
+function getOpenAI() {
+  openaiClient ??= new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  return openaiClient
+}
 
 // The model returns raw strings exactly as visible in the document.
 // TypeScript then parses them — no decimal-format ambiguity.
@@ -122,7 +125,7 @@ function validateAndFixItem(
   const lineTotalAfterDiscount = parseNum(raw.lineTotalRaw)
 
   // Derive purchaseUnitPrice from the total (most reliable cell)
-  let purchaseUnitPrice = quantity > 0 ? lineTotalAfterDiscount / quantity : unitPriceBeforeDiscount
+  const purchaseUnitPrice = quantity > 0 ? lineTotalAfterDiscount / quantity : unitPriceBeforeDiscount
 
   // Cross-check with discount: expected = unitPrice * (1 - discount/100)
   if (supplierDiscountPct > 0 && unitPriceBeforeDiscount > 0) {
@@ -180,7 +183,7 @@ export async function openAiOcrExtract(buffer: Buffer, mimeType: string): Promis
 
   const base64 = buffer.toString("base64")
 
-  const response = await openai.responses.create({
+  const response = await getOpenAI().responses.create({
     model: "gpt-4o",
     input: [
       {

@@ -24,6 +24,34 @@ Plataforma completa de gestão para oficinas mecânicas, construída com Next.js
 - **OCR de Faturas**: Upload de faturas → extração automática de artigos → atribuição multi-destino
 - Configurações da oficina
 
+## Ambiente de desenvolvimento local
+
+Base de dados PostgreSQL 17 em Docker (`compose.dev.yml`, porto 5433), isolada da produção.
+
+```bash
+cp .env.example .env            # preencher AUTH_SECRET: openssl rand -base64 32
+docker compose -f compose.dev.yml up -d --wait
+npm install
+npm run db:push                 # cria o schema numa base de dados vazia
+npm run dev -- -p 3001          # http://localhost:3001
+```
+
+Para trabalhar com dados reais, restaurar um dump antes do `db:push`:
+
+```bash
+gunzip -c garagem_amorim_<data>.sql.gz | docker compose -f compose.dev.yml exec -T db psql -U dev -d garagem_amorim_dev -q
+```
+
+Recomeçar do zero: `docker compose -f compose.dev.yml down -v`.
+
+## Utilizadores
+
+A página `/utilizadores` (só perfil `ADMIN`) cria, edita e elimina utilizadores. Não há registo público.
+
+## Sugestões
+
+O botão "Sugestão" (canto inferior direito, qualquer utilizador autenticado) envia um texto e até 3 capturas de ecrã, que se podem colar com Ctrl+V. As sugestões ficam na base de dados e são geridas em `/sugestoes` (só `ADMIN`).
+
 ## Pré-requisitos
 
 - Node.js 20.9+
@@ -76,7 +104,7 @@ npm run db:seed
 ```
 
 Cria:
-- Utilizador admin: `admin@oficina.pt` / `admin123`
+- Utilizador admin com as credenciais de `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` (definir no `.env`)
 - 2 clientes, 2 veículos, 3 itens de stock, 1 orçamento, 1 manutenção
 
 ### 5. Iniciar o servidor de desenvolvimento
