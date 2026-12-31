@@ -60,8 +60,10 @@ export interface InvoiceOcrResult {
   usage: { model: string; readings: number; inputTokens: number; outputTokens: number }
 }
 
-// gpt-4o é desligado pela OpenAI a 14/01/2027; além disso reduzia a imagem a 768 px.
-export const DEFAULT_OCR_MODEL = "gpt-6.2-sol"
+// Nas faturas de teste o modelo mais barato leu tudo certo. Quando as contas não
+// batem, a segunda leitura é feita por um modelo mais forte.
+export const DEFAULT_OCR_MODEL = "gpt-6-luna"
+export const DEFAULT_OCR_REVIEW_MODEL = "gpt-6.2-sol"
 
 const PROMPT = `
 You are extracting data from a document issued by a Portuguese auto-parts supplier
@@ -205,7 +207,8 @@ export async function openAiOcrExtract(
   buffer: Buffer,
   mimeType: string,
   qr: AtQrData | null = null,
-  model: string = process.env.OPENAI_OCR_MODEL || DEFAULT_OCR_MODEL
+  model: string = process.env.OPENAI_OCR_MODEL || DEFAULT_OCR_MODEL,
+  reviewModel: string = process.env.OPENAI_OCR_REVIEW_MODEL || DEFAULT_OCR_REVIEW_MODEL
 ): Promise<InvoiceOcrResult> {
   if (!process.env.OPENAI_API_KEY) {
     throw new Error("OPENAI_API_KEY não configurada")
@@ -218,7 +221,7 @@ export async function openAiOcrExtract(
   // Segunda leitura só quando as contas não batem, e fica a que tiver menos problemas.
   if (countProblems(best.items, best.totals) > 0) {
     try {
-      const second = evaluate(await readDocument(model, imageUrl, usage, describeProblems(best)), qr)
+      const second = evaluate(await readDocument(reviewModel, imageUrl, usage, describeProblems(best)), qr)
       if (countProblems(second.items, second.totals) < countProblems(best.items, best.totals)) best = second
     } catch (error) {
       console.error("OCR: segunda leitura falhou, fica a primeira", error)

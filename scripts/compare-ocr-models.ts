@@ -35,7 +35,7 @@ for (const file of files) {
     const totals = (summary[model] ??= { documents: 0, clean: 0, lines: 0, review: 0, cost: 0, seconds: 0, errors: 0 })
     const started = Date.now()
     try {
-      const result = await openAiOcrExtract(buffer, "image/jpeg", null, model)
+      const result = await openAiOcrExtract(buffer, "image/jpeg", null, model, model)
       const seconds = (Date.now() - started) / 1000
       const [inputPrice, outputPrice] = PRICES[model] ?? [0, 0]
       const cost = (result.usage.inputTokens * inputPrice + result.usage.outputTokens * outputPrice) / 1e6
