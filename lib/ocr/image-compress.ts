@@ -1,7 +1,8 @@
 import sharp from "sharp"
 
-const MAX_WIDTH = 1600
-const JPEG_QUALITY = 82
+// Um A4 fotografado precisa de ~2000 px de largura para os números da tabela se lerem.
+const MAX_WIDTH = 2200
+const JPEG_QUALITY = 88
 
 export async function compressInvoiceImage(file: File): Promise<{ buffer: Buffer; mimeType: string }> {
   const input = Buffer.from(await file.arrayBuffer())

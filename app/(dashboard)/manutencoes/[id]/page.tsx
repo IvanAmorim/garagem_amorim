@@ -67,6 +67,9 @@ export default async function FolhaServicoPage({ params }: { params: Promise<{ i
             name: true,
             invoiceRef: true,
             invoiceDate: true,
+            supplierName: true,
+            totalsMatch: true,
+            totalsNote: true,
             image: { select: { documentId: true } },
           },
         }),
@@ -217,10 +220,17 @@ export default async function FolhaServicoPage({ params }: { params: Promise<{ i
             <Card className="p-4 space-y-1.5">
               <p className="text-sm font-medium">Faturas enviadas ({invoices.length})</p>
               {invoices.map((invoice) => (
-                <div key={invoice.id} className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                  <span className="min-w-0 truncate">
-                    {invoice.invoiceRef ?? invoice.name}
-                    {invoice.invoiceDate ? ` · ${formatDate(invoice.invoiceDate)}` : ""}
+                <div key={invoice.id} className="flex items-start justify-between gap-2 text-xs text-muted-foreground">
+                  <span className="min-w-0">
+                    <span className="block truncate">
+                      {invoice.invoiceRef ?? invoice.name}
+                      {invoice.invoiceDate ? ` · ${formatDate(invoice.invoiceDate)}` : ""}
+                      {invoice.supplierName ? ` · ${invoice.supplierName}` : ""}
+                    </span>
+                    {invoice.totalsMatch === false && (
+                      <span className="block text-destructive">{invoice.totalsNote}</span>
+                    )}
+                    {invoice.totalsMatch === true && <span className="block">Contas conferidas com o total do documento</span>}
                   </span>
                   {invoice.image ? (
                     <a href={`/api/faturas/${invoice.id}`} target="_blank" className="text-primary hover:underline flex-shrink-0">

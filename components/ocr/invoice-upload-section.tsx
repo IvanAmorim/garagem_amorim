@@ -11,6 +11,8 @@ import { Label } from "@/components/ui/label"
 import { toast } from "@/hooks/use-toast"
 import { cn } from "@/lib/utils"
 import { ImageCropper } from "./image-cropper"
+import { readInvoiceQr } from "@/lib/ocr/read-qr"
+import { formatCurrency } from "@/lib/utils"
 
 interface InvoiceUploadSectionProps {
   defaultQuoteId?: string
@@ -27,12 +29,29 @@ export function InvoiceUploadSection({ defaultQuoteId }: InvoiceUploadSectionPro
   const [invoiceRef, setInvoiceRef] = useState("")
   const [invoiceDate, setInvoiceDate] = useState("")
   const cameraInputRef = useRef<HTMLInputElement>(null)
+  // Código QR da fatura, lido da foto original. As guias de separação não o têm.
+  const [qr, setQr] = useState<{ raw: string; total: number } | null>(null)
+  // Documento já enviado antes: fica guardado para o utilizador decidir se repete.
+  const [duplicate, setDuplicate] = useState<{ file: File; message: string } | null>(null)
 
   const openCropper = (file: File) => {
     const url = URL.createObjectURL(file)
     setPendingFile(file)
     setPendingImageSrc(url)
     setStep("cropping")
+    setDuplicate(null)
+    // Número e data vindos do QR de outro documento não servem para este.
+    if (qr) {
+      setInvoiceRef("")
+      setInvoiceDate("")
+    }
+    setQr(null)
+    void readInvoiceQr(file).then((found) => {
+      if (!found) return
+      setQr({ raw: found.raw, total: found.data.grossTotal })
+      setInvoiceRef(found.data.documentNumber)
+      setInvoiceDate(found.data.documentDate)
+    })
   }
 
   const onDrop = useCallback((acceptedFiles: File[]) => {
@@ -68,6 +87,11 @@ export function InvoiceUploadSection({ defaultQuoteId }: InvoiceUploadSectionPro
     // Release the object URL now that crop is done
     if (pendingImageSrc) URL.revokeObjectURL(pendingImageSrc)
     setPendingImageSrc(null)
+    upload(croppedFile, false)
+  }
+
+  const upload = (croppedFile: File, force: boolean) => {
+    setDuplicate(null)
     setStep("processing")
 
     startTransition(async () => {
@@ -77,12 +101,19 @@ export function InvoiceUploadSection({ defaultQuoteId }: InvoiceUploadSectionPro
         if (defaultQuoteId) formData.append("quoteId", defaultQuoteId)
         if (invoiceRef.trim()) formData.append("invoiceRef", invoiceRef.trim())
         if (invoiceDate) formData.append("invoiceDate", invoiceDate)
+        if (qr) formData.append("qr", qr.raw)
+        if (force) formData.append("force", "1")
 
         const response = await fetch("/api/ocr/invoice", {
           method: "POST",
           body: formData,
         })
 
+        if (response.status === 409) {
+          const body = await response.json()
+          setDuplicate({ file: croppedFile, message: body.error })
+          return
+        }
         if (!response.ok) {
           const err = await response.json()
           throw new Error(err.error ?? "Erro no processamento")
@@ -90,13 +121,17 @@ export function InvoiceUploadSection({ defaultQuoteId }: InvoiceUploadSectionPro
 
         const result = await response.json()
         const suspect = result.suspectCount > 0 ? ` (${result.suspectCount} a rever)` : ""
+        const checked = result.totalsMatch === true ? " As contas batem com o total do documento." : ""
         toast({
-          title: "Fatura processada",
-          description: `${result.itemCount} artigo(s) extraído(s)${suspect}. Classifique-os abaixo.`,
+          title: result.totalsMatch === false ? "Fatura processada, mas as contas não batem" : "Fatura processada",
+          description:
+            result.totalsNote ?? `${result.itemCount} artigo(s) extraído(s)${suspect}.${checked} Classifique-os abaixo.`,
+          variant: result.totalsMatch === false ? "destructive" : undefined,
         })
         setPendingFile(null)
         setInvoiceRef("")
         setInvoiceDate("")
+        setQr(null)
         router.refresh()
       } catch (err) {
         toast({
@@ -160,6 +195,22 @@ export function InvoiceUploadSection({ defaultQuoteId }: InvoiceUploadSectionPro
               />
             </div>
           </div>
+
+          {qr && (
+            <p className="text-xs text-success" role="status">
+              Código QR lido: número, data e total ({formatCurrency(qr.total)}) preenchidos pela fatura.
+            </p>
+          )}
+
+          {duplicate && (
+            <div className="space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-3" role="alert">
+              <p className="text-sm">{duplicate.message}</p>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" onClick={() => setDuplicate(null)}>Não enviar</Button>
+                <Button size="sm" onClick={() => upload(duplicate.file, true)}>Enviar mesmo assim</Button>
+              </div>
+            </div>
+          )}
 
           {/* Hidden camera input */}
           <input

@@ -372,6 +372,12 @@ model UploadedDocument {
   maintenance   MaintenanceRecord? @relation(fields: [maintenanceId], references: [id])
   invoiceRef    String?
   invoiceDate   DateTime?
+  supplierName  String?
+  supplierNif   String?
+  documentType  String?
+  // A soma das linhas bate com o total do documento? null quando não há total para comparar.
+  totalsMatch   Boolean?
+  totalsNote    String?
   uploadedAt    DateTime           @default(now())
 
   extractedItems ExtractedInvoiceItem[]
