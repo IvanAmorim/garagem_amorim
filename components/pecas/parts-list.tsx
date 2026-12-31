@@ -90,7 +90,7 @@ export function PartsList({ items, onAdd, onRemove, onTogglePurchased, copyHeade
           {items.map((item) => (
             <li key={item.key} className="flex items-start gap-2 text-sm pointer-coarse:items-center">
               <label className="flex flex-1 min-w-0 items-start gap-2 pointer-coarse:py-2">
-                {onTogglePurchased && !item.fromStock && (
+                {onTogglePurchased && (
                   <Checkbox
                     className="mt-0.5"
                     aria-label={`Comprado: ${item.description}`}
@@ -99,9 +99,7 @@ export function PartsList({ items, onAdd, onRemove, onTogglePurchased, copyHeade
                     onCheckedChange={(checked) => onTogglePurchased(item.key, checked === true)}
                   />
                 )}
-                <span
-                  className={cn("flex-1 min-w-0", item.purchased && !item.fromStock && "line-through text-muted-foreground")}
-                >
+                <span className={cn("flex-1 min-w-0", item.purchased && "line-through text-muted-foreground")}>
                   {item.fromStock && (
                     <span className="mr-2 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase text-muted-foreground">
                       Stock

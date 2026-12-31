@@ -107,7 +107,7 @@ export function PartsRequest({ maintenanceId, vehicleId, type, quoteId, copyHead
           value=""
           onChange={addFromStock}
           disabled={isPending}
-          placeholder="Adicionar material do stock…"
+          placeholder="Comprar material de stock…"
           searchPlaceholder="Procurar no stock"
           options={stock.map((item) => ({
             value: item.id,
