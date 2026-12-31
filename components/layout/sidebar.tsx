@@ -14,6 +14,7 @@ import {
   ChevronRight,
   Scan,
   ShieldCheck,
+  Lightbulb,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useState } from "react"
@@ -30,13 +31,16 @@ const navItems = [
   { href: "/configuracoes", label: "Configurações", icon: Settings },
 ]
 
-const adminNavItem = { href: "/utilizadores", label: "Utilizadores", icon: ShieldCheck }
+const adminNavItems = [
+  { href: "/utilizadores", label: "Utilizadores", icon: ShieldCheck },
+  { href: "/sugestoes", label: "Sugestões", icon: Lightbulb },
+]
 
 export function Sidebar() {
   const pathname = usePathname()
   const [collapsed, setCollapsed] = useState(false)
   const { data: session } = useSession()
-  const items = session?.user?.role === "ADMIN" ? [...navItems, adminNavItem] : navItems
+  const items = session?.user?.role === "ADMIN" ? [...navItems, ...adminNavItems] : navItems
 
   return (
     <aside

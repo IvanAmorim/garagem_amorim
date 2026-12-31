@@ -1,9 +1,12 @@
 import OpenAI from "openai"
 import { z } from "zod"
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-})
+// Criado no primeiro uso: o build não deve depender da chave.
+let openaiClient: OpenAI | undefined
+function getOpenAI() {
+  openaiClient ??= new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  return openaiClient
+}
 
 // The model returns raw strings exactly as visible in the document.
 // TypeScript then parses them — no decimal-format ambiguity.
@@ -180,7 +183,7 @@ export async function openAiOcrExtract(buffer: Buffer, mimeType: string): Promis
 
   const base64 = buffer.toString("base64")
 
-  const response = await openai.responses.create({
+  const response = await getOpenAI().responses.create({
     model: "gpt-4o",
     input: [
       {

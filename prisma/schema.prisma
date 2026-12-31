@@ -28,6 +28,7 @@ model User {
 
   accounts           Account[]
   sessions           Session[]
+  suggestions        Suggestion[]
   maintenanceRecords MaintenanceRecord[]
 }
 
@@ -369,4 +370,28 @@ model ExtractedInvoiceItem {
 
   @@index([uploadedDocumentId])
   @@index([status])
+}
+
+// ============ SUGGESTIONS ============
+
+model Suggestion {
+  id        String   @id @default(cuid())
+  message   String   @db.Text
+  page      String?
+  resolved  Boolean  @default(false)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  screenshots SuggestionScreenshot[]
+
+  @@index([resolved, createdAt])
+}
+
+model SuggestionScreenshot {
+  id           String     @id @default(cuid())
+  suggestionId String
+  suggestion   Suggestion @relation(fields: [suggestionId], references: [id], onDelete: Cascade)
+  mimeType     String
+  data         Bytes
 }

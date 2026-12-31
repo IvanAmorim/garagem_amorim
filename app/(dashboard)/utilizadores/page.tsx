@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation"
 import type { Metadata } from "next"
-import { getCurrentAdmin, getUsers } from "@/app/actions/users"
+import { getUsers } from "@/app/actions/users"
+import { getCurrentAdmin } from "@/lib/admin"
 import { UsersManager } from "@/components/utilizadores/users-manager"
 
 export const metadata: Metadata = { title: "Utilizadores" }

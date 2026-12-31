@@ -130,6 +130,15 @@ export const assignInvoiceItemSchema = z.object({
   maintenanceRecordId: z.string().optional(),
 })
 
+export const SUGGESTION_MAX_SCREENSHOTS = 3
+export const SUGGESTION_MAX_SCREENSHOT_BYTES = 1024 * 1024
+export const SUGGESTION_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"]
+
+export const suggestionSchema = z.object({
+  message: z.string().trim().min(3, "Escreva a sugestão").max(4000),
+  page: z.string().max(300).optional(),
+})
+
 export type LoginInput = z.infer<typeof loginSchema>
 export type UserCreateInput = z.infer<typeof userCreateSchema>
 export type UserUpdateInput = z.infer<typeof userUpdateSchema>

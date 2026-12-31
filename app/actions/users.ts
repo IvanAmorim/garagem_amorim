@@ -3,7 +3,7 @@
 import bcrypt from "bcryptjs"
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
-import { auth } from "@/auth"
+import { requireAdmin } from "@/lib/admin"
 import {
   userCreateSchema,
   userUpdateSchema,
@@ -13,23 +13,6 @@ import {
 import type { ActionResult } from "@/types"
 
 const USERS_PATH = "/utilizadores"
-
-// O role é lido da base de dados: o do JWT fica desactualizado até novo login.
-export async function getCurrentAdmin() {
-  const session = await auth()
-  if (!session?.user?.id) return null
-  const user = await db.user.findUnique({
-    where: { id: session.user.id },
-    select: { id: true, role: true },
-  })
-  return user?.role === "ADMIN" ? user : null
-}
-
-async function requireAdmin() {
-  const admin = await getCurrentAdmin()
-  if (!admin) throw new Error("Sem permissão")
-  return admin
-}
 
 async function isLastAdmin(userId: string) {
   const otherAdmins = await db.user.count({

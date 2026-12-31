@@ -48,6 +48,10 @@ Recomeçar do zero: `docker compose -f compose.dev.yml down -v`.
 
 A página `/utilizadores` (só perfil `ADMIN`) cria, edita e elimina utilizadores. Não há registo público.
 
+## Sugestões
+
+O botão "Sugestão" (canto inferior direito, qualquer utilizador autenticado) envia um texto e até 3 capturas de ecrã, que se podem colar com Ctrl+V. As sugestões ficam na base de dados e são geridas em `/sugestoes` (só `ADMIN`).
+
 ## Pré-requisitos
 
 - Node.js 20.9+
