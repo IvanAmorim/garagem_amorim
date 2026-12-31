@@ -184,7 +184,8 @@ export async function openAiOcrExtract(buffer: Buffer, mimeType: string): Promis
   const base64 = buffer.toString("base64")
 
   const response = await getOpenAI().responses.create({
-    model: "gpt-4o",
+    // gpt-4o é desligado pela OpenAI a 14/01/2027.
+    model: process.env.OPENAI_OCR_MODEL || "gpt-6-luna",
     input: [
       {
         role: "user",
