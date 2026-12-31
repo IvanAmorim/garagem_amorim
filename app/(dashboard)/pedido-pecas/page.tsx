@@ -80,6 +80,7 @@ export default async function PedidoPecasPage({
                     reference: item.reference,
                     quantity: Number(item.quantity),
                     purchased: item.purchased,
+                    fromStock: item.fromStock,
                   }))}
                 />
               </Card>

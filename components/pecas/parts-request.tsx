@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useEffect, useState, useTransition } from "react"
 import { Loader2, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -14,10 +14,12 @@ import {
 } from "@/components/ui/dialog"
 import { useRouter } from "next/navigation"
 import { PartsList } from "@/components/pecas/parts-list"
+import { SearchSelect } from "@/components/ui/search-select"
 import { PreviousServiceParts } from "@/components/pecas/previous-service-parts"
 import {
   addPartsRequestItems,
   deletePartsRequest,
+  getStockOptions,
   removePartsRequestItem,
   setPartsRequestItemPurchased,
 } from "@/app/actions/parts-request"
@@ -38,6 +40,7 @@ interface PartsRequestProps {
     reference: string | null
     quantity: number
     purchased: boolean
+    fromStock?: boolean
   }[]
 }
 
@@ -45,6 +48,26 @@ export function PartsRequest({ maintenanceId, vehicleId, type, quoteId, copyHead
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [stock, setStock] = useState<Awaited<ReturnType<typeof getStockOptions>>>([])
+
+  useEffect(() => {
+    getStockOptions().then(setStock, () => setStock([]))
+  }, [])
+
+  const addFromStock = (id: string) => {
+    const item = stock.find((option) => option.id === id)
+    if (!item) return
+    run(() =>
+      addPartsRequestItems(maintenanceId, [
+        {
+          description: item.name,
+          reference: item.internalRef ?? item.supplierRef ?? undefined,
+          quantity: 1,
+          fromStock: true,
+        },
+      ])
+    )
+  }
 
   const run = (action: () => Promise<ActionResult>) => {
     startTransition(async () => {
@@ -79,6 +102,20 @@ export function PartsRequest({ maintenanceId, vehicleId, type, quoteId, copyHead
       )
         }
       />
+      {stock.length > 0 && (
+        <SearchSelect
+          value=""
+          onChange={addFromStock}
+          disabled={isPending}
+          placeholder="Adicionar material do stock…"
+          searchPlaceholder="Procurar no stock"
+          options={stock.map((item) => ({
+            value: item.id,
+            label: `${item.name} (${item.quantity} em stock)`,
+            keywords: [...new Set([item.internalRef, item.supplierRef, item.brand])].filter(Boolean).join(" "),
+          }))}
+        />
+      )}
       <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <DialogContent>
           <DialogHeader>

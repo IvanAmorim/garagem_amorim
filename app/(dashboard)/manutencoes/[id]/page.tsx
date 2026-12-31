@@ -157,6 +157,7 @@ export default async function FolhaServicoPage({ params }: { params: Promise<{ i
               reference: item.reference,
               quantity: Number(item.quantity),
               purchased: item.purchased,
+                    fromStock: item.fromStock,
             }))}
           />
         </CardContent>
