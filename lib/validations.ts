@@ -5,11 +5,19 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Password obrigatória"),
 })
 
-export const registerSchema = z.object({
+const userBaseSchema = z.object({
   name: z.string().min(2, "Nome deve ter pelo menos 2 caracteres"),
   email: z.string().email("Email inválido"),
-  password: z.string().min(8, "Password deve ter pelo menos 8 caracteres"),
   role: z.enum(["ADMIN", "MECHANIC", "VIEWER"]).default("MECHANIC"),
+})
+
+const passwordSchema = z.string().min(8, "Password deve ter pelo menos 8 caracteres")
+
+export const userCreateSchema = userBaseSchema.extend({ password: passwordSchema })
+
+// Password vazia mantém a actual.
+export const userUpdateSchema = userBaseSchema.extend({
+  password: passwordSchema.optional().or(z.literal("")),
 })
 
 export const customerSchema = z.object({
@@ -123,7 +131,8 @@ export const assignInvoiceItemSchema = z.object({
 })
 
 export type LoginInput = z.infer<typeof loginSchema>
-export type RegisterInput = z.infer<typeof registerSchema>
+export type UserCreateInput = z.infer<typeof userCreateSchema>
+export type UserUpdateInput = z.infer<typeof userUpdateSchema>
 export type CustomerInput = z.infer<typeof customerSchema>
 export type VehicleInput = z.infer<typeof vehicleSchema>
 export type StockItemInput = z.infer<typeof stockItemSchema>

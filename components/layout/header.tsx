@@ -1,7 +1,7 @@
 "use client"
 
 import { signOut, useSession } from "next-auth/react"
-import { User, LogOut, Settings, Bell } from "lucide-react"
+import { LogOut, Settings, Bell, ShieldCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -56,6 +56,14 @@ export function Header({ title }: HeaderProps) {
                   Configurações
                 </Link>
               </DropdownMenuItem>
+              {session?.user?.role === "ADMIN" && (
+                <DropdownMenuItem asChild>
+                  <Link href="/utilizadores" className="cursor-pointer">
+                    <ShieldCheck className="mr-2 h-4 w-4" />
+                    Utilizadores
+                  </Link>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 className="text-destructive cursor-pointer"

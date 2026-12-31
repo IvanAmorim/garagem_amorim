@@ -24,6 +24,30 @@ Plataforma completa de gestão para oficinas mecânicas, construída com Next.js
 - **OCR de Faturas**: Upload de faturas → extração automática de artigos → atribuição multi-destino
 - Configurações da oficina
 
+## Ambiente de desenvolvimento local
+
+Base de dados PostgreSQL 17 em Docker (`compose.dev.yml`, porto 5433), isolada da produção.
+
+```bash
+cp .env.example .env            # preencher AUTH_SECRET: openssl rand -base64 32
+docker compose -f compose.dev.yml up -d --wait
+npm install
+npm run db:push                 # cria o schema numa base de dados vazia
+npm run dev -- -p 3001          # http://localhost:3001
+```
+
+Para trabalhar com dados reais, restaurar um dump antes do `db:push`:
+
+```bash
+gunzip -c garagem_amorim_<data>.sql.gz | docker compose -f compose.dev.yml exec -T db psql -U dev -d garagem_amorim_dev -q
+```
+
+Recomeçar do zero: `docker compose -f compose.dev.yml down -v`.
+
+## Utilizadores
+
+A página `/utilizadores` (só perfil `ADMIN`) cria, edita e elimina utilizadores. Não há registo público.
+
 ## Pré-requisitos
 
 - Node.js 20.9+
