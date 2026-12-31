@@ -81,7 +81,7 @@ export default async function VeiculosPage({
                     <Link href={`/clientes/${v.customer.id}`} className="text-xs text-primary hover:underline">
                       {v.customer.name}
                     </Link>
-                    {v.mileage && (
+                    {!!v.mileage && (
                       <span className="text-xs text-muted-foreground">{v.mileage.toLocaleString("pt-PT")} km</span>
                     )}
                   </div>

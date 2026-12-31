@@ -7,8 +7,11 @@ import { db } from "@/lib/db"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { decimalToNumber, formatCurrency, formatDate, getQuoteStatusLabel } from "@/lib/utils"
+import { decimalToNumber, formatCurrency, formatDate } from "@/lib/utils"
+import { JobStatusBadge } from "@/components/manutencoes/job-status-badge"
 import { QuoteStatusButton } from "@/components/orcamentos/quote-status-button"
+import { SendQuoteButton } from "@/components/orcamentos/send-quote-button"
+import { isWorkDone } from "@/lib/quote-status"
 import { getMaintenanceTypeLabel } from "@/lib/maintenance"
 import { MaintenanceStatusButton } from "@/components/manutencoes/maintenance-status-button"
 import { ServiceNotes } from "@/components/manutencoes/service-notes"
@@ -29,7 +32,7 @@ export default async function FolhaServicoPage({ params }: { params: Promise<{ i
   const record = await db.maintenanceRecord.findUnique({
     where: { id },
     include: {
-      customer: { select: { id: true, name: true, phone: true } },
+      customer: { select: { id: true, name: true, phone: true, email: true } },
       vehicle: true,
       technician: { select: { name: true } },
       partsRequestItems: { orderBy: { createdAt: "asc" } },
@@ -82,12 +85,7 @@ export default async function FolhaServicoPage({ params }: { params: Promise<{ i
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-bold">Folha de Serviço</h1>
-              <Badge variant={completed ? "success" : "warning"}>{completed ? "Concluída" : "Em aberto"}</Badge>
-              {quote && (completed || quote.status === "DRAFT") && (
-                <Badge variant={quote.status === "PAID" ? "default" : "outline"}>
-                  {quote.status === "COMPLETED" ? "Por pagar" : getQuoteStatusLabel(quote.status)}
-                </Badge>
-              )}
+              <JobStatusBadge status={record.status} quoteStatus={quote?.status} />
               {record.type && <Badge variant="secondary">{getMaintenanceTypeLabel(record.type)}</Badge>}
             </div>
             <Link href={`/veiculos/${vehicle.id}`} className="text-sm font-medium text-primary hover:underline">
@@ -115,7 +113,7 @@ export default async function FolhaServicoPage({ params }: { params: Promise<{ i
         <p className="text-sm whitespace-pre-wrap">{record.description}</p>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground border-t pt-2">
           <span className="flex items-center gap-1"><Calendar className="h-3 w-3" />{formatDate(record.date)}</span>
-          {record.mileage != null && (
+          {!!record.mileage && (
             <span className="flex items-center gap-1">
               <Gauge className="h-3 w-3" />{record.mileage.toLocaleString("pt-PT")} km
             </span>
@@ -241,7 +239,15 @@ export default async function FolhaServicoPage({ params }: { params: Promise<{ i
                 <p className="text-xs text-muted-foreground">Orçamento {quote.number} · total com IVA</p>
                 <p className="text-lg font-bold">{formatCurrency(decimalToNumber(quote.total))}</p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                {isWorkDone(quote.status) && (
+                  <SendQuoteButton
+                    quoteId={quote.id}
+                    quoteNumber={quote.number}
+                    total={decimalToNumber(quote.total)}
+                    customer={record.customer}
+                  />
+                )}
                 <Button asChild size="sm" variant="outline">
                   <a href={`/api/pdf/quote/${quote.id}`} target="_blank">
                     <Download className="h-4 w-4" />PDF

@@ -87,7 +87,7 @@ export default async function ClienteDetailPage({ params }: { params: Promise<{ 
 
       {/* Tabs */}
       <Tabs defaultValue="vehicles">
-        <TabsList className="w-full sm:w-auto">
+        <TabsList className="w-full sm:w-auto [&_button]:px-2 [&_svg]:hidden sm:[&_svg]:inline">
           <TabsTrigger value="vehicles" className="flex-1 sm:flex-none">
             <Car className="h-4 w-4 mr-1.5" />
             Veículos ({customer.vehicles.length})

@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Plus, Search, Wrench, ShoppingCart, ClipboardList, Gauge, Calendar, User, Package, FileText, StickyNote, Edit } from "lucide-react"
 import Link from "next/link"
-import { formatDate, formatCurrency, decimalToNumber, getQuoteStatusLabel } from "@/lib/utils"
+import { formatDate, formatCurrency } from "@/lib/utils"
 import type { Metadata } from "next"
 import { DeleteMaintenanceButton } from "@/components/manutencoes/delete-maintenance-button"
 import { MaintenanceStatusButton } from "@/components/manutencoes/maintenance-status-button"
@@ -73,15 +73,15 @@ export default async function ManutencoesPage({
             const quoteItems = record.quote?.items ?? []
             const laborItems = record.quote?.laborItems ?? []
             const quoteHours = laborItems.reduce((s, i) => s + Number(i.hours), 0)
-            const displayHours = quoteHours > 0 ? quoteHours : (record.laborHours ? Number(record.laborHours) : null)
+            const displayHours = quoteHours > 0 ? quoteHours : (Number(record.laborHours) > 0 ? Number(record.laborHours) : null)
             const partsToBuy = record.partsRequestItems.filter((item) => !item.purchased)
 
             return (
               <Card key={record.id} className="p-4 hover:shadow-sm transition-shadow">
                 <div className="space-y-3">
                   {/* Header row */}
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2 flex-shrink-0">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
                       <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
                         <Wrench className="h-4 w-4 text-primary" />
                       </div>
@@ -94,34 +94,31 @@ export default async function ManutencoesPage({
                         </Link>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 flex-shrink-0">
+                    <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
                       {record.type && (
                         <Badge variant="secondary" className="text-xs">
                           {getMaintenanceTypeLabel(record.type)}
-                        </Badge>
-                      )}
-                      {record.quote && (
-                        <Badge variant="outline" className="text-xs">
-                          {getQuoteStatusLabel(record.quote.status)}
                         </Badge>
                       )}
                       <span className="text-xs text-muted-foreground flex items-center gap-1">
                         <Calendar className="h-3 w-3" />
                         {formatDate(record.date)}
                       </span>
-                      <MaintenanceStatusButton id={record.id} completed={false} />
-                      <Button variant="ghost" size="icon-sm" asChild>
-                        <Link href={`/manutencoes/${record.id}/editar`}>
-                          <Edit className="h-3.5 w-3.5" />
-                        </Link>
-                      </Button>
-                      <DeleteMaintenanceButton id={record.id} description={record.description} />
+                      <div className="flex items-center gap-2">
+                        <MaintenanceStatusButton id={record.id} completed={false} />
+                        <Button variant="ghost" size="icon-sm" asChild>
+                          <Link href={`/manutencoes/${record.id}/editar`} aria-label="Editar dados">
+                            <Edit className="h-3.5 w-3.5" />
+                          </Link>
+                        </Button>
+                        <DeleteMaintenanceButton id={record.id} description={record.description} />
+                      </div>
                     </div>
                   </div>
 
                   {/* Work done */}
                   <Link href={`/manutencoes/${record.id}`} className="block group">
-                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-0.5">Trabalho efetuado</p>
+                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-0.5">Trabalho</p>
                     <p className="text-sm group-hover:text-primary">{record.description}</p>
                   </Link>
 
@@ -200,7 +197,7 @@ export default async function ManutencoesPage({
 
                   {/* Footer info */}
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground border-t pt-2">
-                    {record.mileage && (
+                    {!!record.mileage && (
                       <span className="flex items-center gap-1">
                         <Gauge className="h-3 w-3" />{record.mileage.toLocaleString("pt-PT")} km
                       </span>
@@ -214,16 +211,16 @@ export default async function ManutencoesPage({
                     {displayHours != null && (
                       <span>{displayHours}h registadas{quoteHours > 0 ? " (orçamento)" : ""}</span>
                     )}
-                    <span className="flex items-center gap-3 ml-auto">
-                      <Link href={`/manutencoes/${record.id}`} className="flex items-center gap-1 text-primary font-medium hover:underline">
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:ml-auto whitespace-nowrap max-sm:w-full">
+                      <Link href={`/manutencoes/${record.id}`} className="flex items-center gap-1 text-primary font-medium hover:underline pointer-coarse:py-2">
                         <ClipboardList className="h-3 w-3" />Folha de serviço
                       </Link>
-                      <Link href={`/pedido-pecas?manutencao=${record.id}`} className="flex items-center gap-1 text-primary hover:underline">
+                      <Link href={`/pedido-pecas?manutencao=${record.id}`} className="flex items-center gap-1 text-primary hover:underline pointer-coarse:py-2">
                         <ShoppingCart className="h-3 w-3" />
                         {record.partsRequestItems.length > 0 ? "Pedido de peças" : "Criar pedido de peças"}
                       </Link>
                       {record.quote && (
-                        <Link href={`/orcamentos/${record.quote.id}`} className="flex items-center gap-1 text-primary hover:underline">
+                        <Link href={`/orcamentos/${record.quote.id}`} className="flex items-center gap-1 text-primary hover:underline pointer-coarse:py-2">
                           <FileText className="h-3 w-3" />{record.quote.number}
                         </Link>
                       )}

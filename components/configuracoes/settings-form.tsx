@@ -17,7 +17,7 @@ import type { WorkshopSettings } from "@/types"
 import { decimalToNumber } from "@/lib/utils"
 
 interface SettingsFormProps {
-  settings: WorkshopSettings | null
+  settings: (Omit<WorkshopSettings, "laborHourRate" | "defaultTaxRate"> & { laborHourRate: number; defaultTaxRate: number }) | null
 }
 
 export function SettingsForm({ settings }: SettingsFormProps) {
@@ -36,8 +36,8 @@ export function SettingsForm({ settings }: SettingsFormProps) {
           nif: settings.nif ?? "",
           phone: settings.phone ?? "",
           email: settings.email ?? "",
-          laborHourRate: decimalToNumber(settings.laborHourRate),
-          defaultTaxRate: decimalToNumber(settings.defaultTaxRate),
+          laborHourRate: settings.laborHourRate,
+          defaultTaxRate: settings.defaultTaxRate,
           quotePrefix: settings.quotePrefix,
           defaultTerms: settings.defaultTerms ?? "",
           defaultNotes: settings.defaultNotes ?? "",

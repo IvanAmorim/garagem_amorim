@@ -427,7 +427,7 @@ export function MaintenanceForm({
                 <div>
                   <p className="text-sm font-medium">Criar orçamento automaticamente</p>
                   <p className="text-xs text-muted-foreground">
-                    Cria um orçamento em rascunho pré-preenchido com os dados desta manutenção
+                    É no orçamento que ficam o material, a mão de obra e as faturas deste serviço
                   </p>
                 </div>
               </div>

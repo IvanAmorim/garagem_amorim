@@ -359,7 +359,7 @@ export async function getQuote(id: string) {
   return db.quote.findUnique({
     where: { id },
     include: {
-      customer: { select: { id: true, name: true, phone: true, nif: true, address: true, discountRate: true } },
+      customer: { select: { id: true, name: true, phone: true, email: true, nif: true, address: true, discountRate: true } },
       vehicle: { select: { id: true, plate: true, brand: true, model: true } },
       items: { include: { stockItem: { select: { id: true, name: true, unit: true } } } },
       laborItems: true,

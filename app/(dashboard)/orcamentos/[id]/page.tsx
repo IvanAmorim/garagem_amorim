@@ -11,6 +11,8 @@ import type { Metadata } from "next"
 import { QuoteItemsManager } from "@/components/orcamentos/quote-items-manager"
 import { DeleteQuoteButton } from "@/components/orcamentos/delete-quote-button"
 import { QuoteStatusButton } from "@/components/orcamentos/quote-status-button"
+import { SendQuoteButton } from "@/components/orcamentos/send-quote-button"
+import { isWorkDone } from "@/lib/quote-status"
 import { db } from "@/lib/db"
 import { auth } from "@/auth"
 import { redirect } from "next/navigation"
@@ -64,6 +66,14 @@ export default async function OrcamentoDetailPage({ params }: { params: Promise<
         </div>
         <div className="flex flex-wrap justify-end gap-2">
           <QuoteStatusButton quoteId={id} status={quote.status} allowUndo />
+          {isWorkDone(quote.status) && (
+            <SendQuoteButton
+              quoteId={id}
+              quoteNumber={quote.number}
+              total={total}
+              customer={{ name: quote.customer.name, phone: quote.customer.phone, email: quote.customer.email }}
+            />
+          )}
           <Button asChild size="sm" variant="outline">
             <a href={`/api/pdf/quote/${id}`} target="_blank">
               <Download className="h-4 w-4" />

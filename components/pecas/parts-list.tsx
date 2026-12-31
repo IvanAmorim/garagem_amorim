@@ -30,6 +30,8 @@ interface PartsListProps {
   onTogglePurchased?: (key: string, purchased: boolean) => void
   // Primeira linha do texto copiado, para a loja saber de que carro se trata.
   copyHeader?: string
+  // Botões extra na linha de ações da lista.
+  actions?: React.ReactNode
   disabled?: boolean
 }
 
@@ -40,7 +42,7 @@ export function partsListText(items: PartsListItem[], header?: string): string {
   return [header, ...lines].filter(Boolean).join("\n")
 }
 
-export function PartsList({ items, onAdd, onRemove, onTogglePurchased, copyHeader, disabled }: PartsListProps) {
+export function PartsList({ items, onAdd, onRemove, onTogglePurchased, copyHeader, actions, disabled }: PartsListProps) {
   const [description, setDescription] = useState("")
   const [reference, setReference] = useState("")
   const [quantity, setQuantity] = useState("1")
@@ -77,30 +79,37 @@ export function PartsList({ items, onAdd, onRemove, onTogglePurchased, copyHeade
 
   return (
     <div className="space-y-3">
+      {items.length === 0 && (
+        <p className="text-xs text-muted-foreground">
+          Lista vazia. Escreva a peça e carregue em Enter, ou vá buscá-la a um serviço anterior.
+        </p>
+      )}
       {items.length > 0 && (
         <ul className="space-y-1.5">
           {items.map((item) => (
-            <li key={item.key} className="flex items-start gap-2 text-sm">
-              {onTogglePurchased && (
-                <Checkbox
-                  className="mt-0.5"
-                  aria-label={`Comprado: ${item.description}`}
-                  checked={!!item.purchased}
-                  disabled={disabled}
-                  onCheckedChange={(checked) => onTogglePurchased(item.key, checked === true)}
-                />
-              )}
-              <span className={cn("flex-1 min-w-0", item.purchased && "line-through text-muted-foreground")}>
-                {item.quantity} × {item.description}
-                {item.reference && (
-                  <span className="ml-2 text-xs text-muted-foreground font-mono">{item.reference}</span>
+            <li key={item.key} className="flex items-start gap-2 text-sm pointer-coarse:items-center">
+              <label className="flex flex-1 min-w-0 items-start gap-2 pointer-coarse:py-2">
+                {onTogglePurchased && (
+                  <Checkbox
+                    className="mt-0.5"
+                    aria-label={`Comprado: ${item.description}`}
+                    checked={!!item.purchased}
+                    disabled={disabled}
+                    onCheckedChange={(checked) => onTogglePurchased(item.key, checked === true)}
+                  />
                 )}
-              </span>
+                <span className={cn("flex-1 min-w-0", item.purchased && "line-through text-muted-foreground")}>
+                  {item.quantity} × {item.description}
+                  {item.reference && (
+                    <span className="ml-2 text-xs text-muted-foreground font-mono">{item.reference}</span>
+                  )}
+                </span>
+              </label>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                className="h-6 w-6 text-muted-foreground"
+                className="h-6 w-6 pointer-coarse:h-9 pointer-coarse:w-9 text-muted-foreground"
                 aria-label={`Remover ${item.description}`}
                 disabled={disabled}
                 onClick={() => onRemove(item.key)}
@@ -143,12 +152,15 @@ export function PartsList({ items, onAdd, onRemove, onTogglePurchased, copyHeade
         </Button>
       </div>
 
-      {pending > 0 && (
-        <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={copy}>
-          <Copy className="h-3.5 w-3.5" />
-          Copiar lista ({pending})
-        </Button>
-      )}
+      <div className="flex flex-wrap items-center gap-1 empty:hidden">
+        {pending > 0 && (
+          <Button type="button" variant="ghost" size="sm" className="h-7 pointer-coarse:h-9 px-2 text-xs" onClick={copy}>
+            <Copy className="h-3.5 w-3.5" />
+            Copiar lista ({pending})
+          </Button>
+        )}
+        {actions}
+      </div>
     </div>
   )
 }

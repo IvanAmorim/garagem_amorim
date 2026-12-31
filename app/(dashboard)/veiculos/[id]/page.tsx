@@ -8,6 +8,7 @@ import { ArrowLeft, Edit, Plus, FileText, Wrench, Gauge, Hash, Fuel, User, Packa
 import Link from "next/link"
 import { formatDate, formatCurrency, decimalToNumber, getFuelTypeLabel, getQuoteStatusLabel, getTransmissionTypeLabel } from "@/lib/utils"
 import type { Metadata } from "next"
+import { JobStatusBadge } from "@/components/manutencoes/job-status-badge"
 import { NextServiceInfo } from "@/components/veiculos/next-service"
 import { MaintenanceStatusButton } from "@/components/manutencoes/maintenance-status-button"
 import { getMaintenanceTypeLabel } from "@/lib/maintenance"
@@ -61,7 +62,7 @@ export default async function VeiculoDetailPage({ params }: { params: Promise<{ 
             </div>
           </Card>
         )}
-        {vehicle.mileage && (
+        {!!vehicle.mileage && (
           <Card className="p-3">
             <div className="flex items-center gap-2 text-sm">
               <Gauge className="h-4 w-4 text-muted-foreground" />
@@ -142,27 +143,20 @@ export default async function VeiculoDetailPage({ params }: { params: Promise<{ 
                 const quoteItems = m.quote?.items ?? []
                 const laborItems = m.quote?.laborItems ?? []
                 const quoteHours = laborItems.reduce((s, i) => s + Number(i.hours), 0)
-                const displayHours = quoteHours > 0 ? quoteHours : (m.laborHours ? Number(m.laborHours) : null)
+                const displayHours = quoteHours > 0 ? quoteHours : (Number(m.laborHours) > 0 ? Number(m.laborHours) : null)
                 return (
                   <Card key={m.id} className="p-4">
                     <div className="space-y-2">
                       {/* Header */}
-                      <div className="flex items-start justify-between gap-2">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
                         <p className="text-sm font-medium">{m.description}</p>
-                        <div className="flex items-center gap-2 flex-shrink-0">
+                        <div className="flex flex-wrap items-center gap-2 ml-auto">
                           {m.type && (
                             <Badge variant="secondary" className="text-xs">
                               {getMaintenanceTypeLabel(m.type)}
                             </Badge>
                           )}
-                          <Badge variant={m.status === "COMPLETED" ? "success" : "warning"} className="text-xs">
-                            {m.status === "COMPLETED" ? "Concluída" : "Em aberto"}
-                          </Badge>
-                          {m.quote && (
-                            <Badge variant="outline" className="text-xs">
-                              {getQuoteStatusLabel(m.quote.status)}
-                            </Badge>
-                          )}
+                          <JobStatusBadge status={m.status} quoteStatus={m.quote?.status} />
                           <span className="text-xs text-muted-foreground">{formatDate(m.date)}</span>
                         </div>
                       </div>
@@ -207,7 +201,7 @@ export default async function VeiculoDetailPage({ params }: { params: Promise<{ 
 
                       {/* Footer */}
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground border-t pt-2">
-                        {m.mileage && (
+                        {!!m.mileage && (
                           <span className="flex items-center gap-1">
                             <Gauge className="h-3 w-3" />{m.mileage.toLocaleString("pt-PT")} km
                           </span>

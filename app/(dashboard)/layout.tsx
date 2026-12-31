@@ -21,7 +21,7 @@ export default async function DashboardLayout({
       <Sidebar />
       <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
         <Header />
-        <main className="flex-1 overflow-y-auto pb-20 lg:pb-6">
+        <main className="flex-1 overflow-y-auto pb-20">
           {children}
         </main>
         <SuggestionButton />

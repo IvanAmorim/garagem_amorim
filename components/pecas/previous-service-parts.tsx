@@ -56,7 +56,7 @@ export function PreviousServiceParts({
 
   if (!open) {
     return (
-      <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setOpen(true)}>
+      <Button type="button" variant="ghost" size="sm" className="h-7 pointer-coarse:h-9 px-2 text-xs" onClick={() => setOpen(true)}>
         <History className="h-3.5 w-3.5" />
         Peças de serviços anteriores
       </Button>
@@ -114,7 +114,7 @@ export function PreviousServiceParts({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-7 px-2 text-xs flex-shrink-0"
+                className="h-7 pointer-coarse:h-9 px-2 text-xs flex-shrink-0"
                 disabled={disabled || added}
                 onClick={() => onAdd([toNewPart(part)])}
               >
@@ -131,7 +131,7 @@ export function PreviousServiceParts({
           type="button"
           variant="ghost"
           size="sm"
-          className="h-7 px-2 text-xs"
+          className="h-7 pointer-coarse:h-9 px-2 text-xs"
           disabled={disabled}
           onClick={() => onAdd(missing.map(toNewPart))}
         >

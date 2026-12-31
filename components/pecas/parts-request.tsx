@@ -63,21 +63,22 @@ export function PartsRequest({ maintenanceId, vehicleId, type, quoteId, copyHead
         onAdd={(part) => run(() => addPartsRequestItems(maintenanceId, [part]))}
         onRemove={(id) => run(() => removePartsRequestItem(id))}
         onTogglePurchased={(id, purchased) => run(() => setPartsRequestItemPurchased(id, purchased))}
-      />
-      {items.length > 0 && (
+        actions={
+          items.length > 0 && (
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+          className="h-7 pointer-coarse:h-9 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
           disabled={isPending}
           onClick={() => setConfirmDelete(true)}
         >
           <Trash2 className="h-3.5 w-3.5" />
           Eliminar pedido
         </Button>
-      )}
-
+      )
+        }
+      />
       <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <DialogContent>
           <DialogHeader>
