@@ -11,6 +11,7 @@ import {
 import type { ActionResult } from "@/types"
 import { auth } from "@/auth"
 import { generateNextQuoteNumber } from "@/app/actions/quotes"
+import { setMaintenanceCompletedWithQuote } from "@/lib/job-status"
 import { isEngineOil, isFilter, isRecurringService, isServicePart } from "@/lib/maintenance"
 
 async function requireAuth() {
@@ -50,7 +51,8 @@ async function createDraftQuote(record: {
       number,
       customerId: record.customerId,
       vehicleId: record.vehicleId,
-      status: "DRAFT",
+      // Nasce de uma manutenção em aberto, por isso o trabalho já está em curso.
+      status: "IN_PROGRESS",
       taxRate: settings?.defaultTaxRate ?? 23,
       laborHourRate: settings?.laborHourRate ?? 50,
       notes: `Manutenção: ${record.description}`,
@@ -64,6 +66,8 @@ function revalidateMaintenance(vehicleId: string, customerId: string) {
   revalidatePath("/manutencoes", "layout")
   revalidatePath("/veiculos")
   revalidatePath(`/veiculos/${vehicleId}`)
+  revalidatePath("/orcamentos", "layout")
+  revalidatePath("/dashboard")
   revalidatePath(`/clientes/${customerId}`)
 }
 
@@ -148,16 +152,14 @@ export async function setMaintenanceCompleted(id: string, completed: boolean): P
   await requireAuth()
   const record = await db.maintenanceRecord.findUnique({
     where: { id },
-    select: { vehicleId: true, customerId: true },
+    select: { vehicleId: true, customerId: true, quoteId: true, quote: { select: { status: true } } },
   })
   if (!record) return { success: false, error: "Manutenção não encontrada" }
+  if (!completed && record.quote?.status === "PAID") {
+    return { success: false, error: "O orçamento está pago. Anule o pagamento antes de reabrir." }
+  }
 
-  await db.maintenanceRecord.update({
-    where: { id },
-    data: completed
-      ? { status: "COMPLETED", completedAt: new Date() }
-      : { status: "OPEN", completedAt: null },
-  })
+  await setMaintenanceCompletedWithQuote({ id, quoteId: record.quoteId }, completed)
 
   revalidateMaintenance(record.vehicleId, record.customerId)
   return { success: true, data: undefined }

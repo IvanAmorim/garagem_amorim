@@ -7,6 +7,8 @@ import type { ActionResult } from "@/types"
 import type { QuoteInput, QuoteItemInput, LaborItemInput } from "@/lib/validations"
 import { auth } from "@/auth"
 import { recalculateQuoteTotals } from "@/lib/quote-totals"
+import { setQuoteStatusWithMaintenance } from "@/lib/job-status"
+import { QUOTE_STATUSES, type QuoteStatusValue } from "@/lib/quote-status"
 
 async function requireAuth() {
   const session = await auth()
@@ -77,12 +79,12 @@ export async function updateQuote(id: string, data: QuoteInput): Promise<ActionR
   const parsed = quoteSchema.safeParse(data)
   if (!parsed.success) return { success: false, error: "Dados inválidos" }
 
+  await setQuoteStatusWithMaintenance(id, parsed.data.status)
   await db.quote.update({
     where: { id },
     data: {
       customerId: parsed.data.customerId,
       vehicleId: parsed.data.vehicleId || null,
-      status: parsed.data.status,
       validUntil: parsed.data.validUntil ? new Date(parsed.data.validUntil) : null,
       taxRate: parsed.data.taxRate,
       discount: parsed.data.discount,
@@ -94,6 +96,21 @@ export async function updateQuote(id: string, data: QuoteInput): Promise<ActionR
 
   revalidatePath("/orcamentos")
   revalidatePath(`/orcamentos/${id}`)
+  return { success: true, data: undefined }
+}
+
+export async function setQuoteStatus(id: string, status: QuoteStatusValue): Promise<ActionResult> {
+  await requireAuth()
+  if (!QUOTE_STATUSES.includes(status)) return { success: false, error: "Estado inválido" }
+  const quote = await db.quote.findUnique({ where: { id }, select: { id: true } })
+  if (!quote) return { success: false, error: "Orçamento não encontrado" }
+
+  await setQuoteStatusWithMaintenance(id, status)
+  revalidatePath("/orcamentos")
+  revalidatePath(`/orcamentos/${id}`)
+  revalidatePath("/manutencoes", "layout")
+  revalidatePath("/veiculos", "layout")
+  revalidatePath("/dashboard")
   return { success: true, data: undefined }
 }
 

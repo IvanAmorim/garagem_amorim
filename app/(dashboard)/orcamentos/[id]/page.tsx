@@ -10,6 +10,7 @@ import { formatCurrency, formatDate, getQuoteStatusLabel, decimalToNumber } from
 import type { Metadata } from "next"
 import { QuoteItemsManager } from "@/components/orcamentos/quote-items-manager"
 import { DeleteQuoteButton } from "@/components/orcamentos/delete-quote-button"
+import { QuoteStatusButton } from "@/components/orcamentos/quote-status-button"
 import { db } from "@/lib/db"
 import { auth } from "@/auth"
 import { redirect } from "next/navigation"
@@ -61,7 +62,8 @@ export default async function OrcamentoDetailPage({ params }: { params: Promise<
             <p className="text-sm text-muted-foreground">{formatDate(quote.createdAt)}</p>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
+          <QuoteStatusButton quoteId={id} status={quote.status} allowUndo />
           <Button asChild size="sm" variant="outline">
             <a href={`/api/pdf/quote/${id}`} target="_blank">
               <Download className="h-4 w-4" />

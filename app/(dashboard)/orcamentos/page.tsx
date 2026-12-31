@@ -8,6 +8,7 @@ import Link from "next/link"
 import { formatCurrency, formatDate, getQuoteStatusLabel, decimalToNumber } from "@/lib/utils"
 import type { Metadata } from "next"
 import { QuoteActions } from "@/components/orcamentos/quote-actions"
+import { QuoteStatusButton } from "@/components/orcamentos/quote-status-button"
 
 export const metadata: Metadata = { title: "Orçamentos" }
 
@@ -108,7 +109,10 @@ export default async function OrcamentosPage({
                     <span className="text-xs text-muted-foreground">{formatDate(q.createdAt)}</span>
                   </div>
                 </div>
-                <QuoteActions quoteId={q.id} quoteNumber={q.number} />
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <QuoteStatusButton quoteId={q.id} status={q.status} />
+                  <QuoteActions quoteId={q.id} quoteNumber={q.number} />
+                </div>
               </div>
             </Card>
           ))}

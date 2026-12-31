@@ -86,18 +86,18 @@ export default async function DashboardPage() {
           href="/veiculos"
         />
         <KpiCard
-          title="Orçamentos Pendentes"
+          title="Em Execução"
           value={stats.pendingQuotes}
           icon={FileText}
-          href="/orcamentos?status=SENT"
+          href="/orcamentos?status=IN_PROGRESS"
           variant={stats.pendingQuotes > 0 ? "warning" : "default"}
         />
         <KpiCard
-          title="Orçamentos Aprovados"
+          title="Concluídos por Pagar"
           value={stats.approvedQuotes}
           icon={CheckCircle}
-          href="/orcamentos?status=APPROVED"
-          variant={stats.approvedQuotes > 0 ? "success" : "default"}
+          href="/orcamentos?status=COMPLETED"
+          variant={stats.approvedQuotes > 0 ? "warning" : "default"}
         />
       </div>
 

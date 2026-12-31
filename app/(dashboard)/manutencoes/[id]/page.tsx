@@ -7,7 +7,8 @@ import { db } from "@/lib/db"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { decimalToNumber, formatCurrency, formatDate } from "@/lib/utils"
+import { decimalToNumber, formatCurrency, formatDate, getQuoteStatusLabel } from "@/lib/utils"
+import { QuoteStatusButton } from "@/components/orcamentos/quote-status-button"
 import { getMaintenanceTypeLabel, isRecurringService } from "@/lib/maintenance"
 import { MaintenanceStatusButton } from "@/components/manutencoes/maintenance-status-button"
 import { ServiceNotes } from "@/components/manutencoes/service-notes"
@@ -82,6 +83,11 @@ export default async function FolhaServicoPage({ params }: { params: Promise<{ i
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-bold">Folha de Serviço</h1>
               <Badge variant={completed ? "success" : "warning"}>{completed ? "Concluída" : "Em aberto"}</Badge>
+              {quote && (completed || quote.status === "DRAFT") && (
+                <Badge variant={quote.status === "PAID" ? "default" : "outline"}>
+                  {quote.status === "COMPLETED" ? "Por pagar" : getQuoteStatusLabel(quote.status)}
+                </Badge>
+              )}
               {record.type && <Badge variant="secondary">{getMaintenanceTypeLabel(record.type)}</Badge>}
             </div>
             <Link href={`/veiculos/${vehicle.id}`} className="text-sm font-medium text-primary hover:underline">
@@ -93,8 +99,9 @@ export default async function FolhaServicoPage({ params }: { params: Promise<{ i
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
-          <MaintenanceStatusButton id={record.id} completed={completed} />
+        <div className="flex flex-wrap items-center justify-end gap-2 flex-shrink-0">
+          {completed && quote && <QuoteStatusButton quoteId={quote.id} status={quote.status} allowUndo />}
+          {quote?.status !== "PAID" && <MaintenanceStatusButton id={record.id} completed={completed} />}
           <Button asChild size="sm" variant="outline">
             <Link href={`/manutencoes/${record.id}/editar`}>
               <Edit className="h-4 w-4" />
