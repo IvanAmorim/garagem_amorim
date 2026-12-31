@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { MAINTENANCE_TYPES } from "@/lib/maintenance"
 
 export const loginSchema = z.object({
   email: z.string().email("Email inválido"),
@@ -93,17 +94,37 @@ export const quoteSchema = z.object({
   terms: z.string().optional(),
 })
 
-export const maintenanceSchema = z.object({
-  customerId: z.string().min(1, "Cliente obrigatório"),
-  vehicleId: z.string().min(1, "Veículo obrigatório"),
-  date: z.string().min(1, "Data obrigatória"),
-  mileage: z.coerce.number().int().min(0).optional(),
-  description: z.string().min(1, "Descrição obrigatória"),
-  laborHours: z.coerce.number().min(0).optional(),
-  technicianId: z.string().optional(),
-  quoteId: z.string().optional(),
-  notes: z.string().optional(),
-})
+// Um campo numérico vazio chega como "" e o coerce transformava-o em 0.
+const emptyToUndefined = (value: unknown) => (value === "" || value === null ? undefined : value)
+const optionalInt = z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).optional())
+const optionalNumber = z.preprocess(emptyToUndefined, z.coerce.number().min(0).optional())
+
+export const maintenanceSchema = z
+  .object({
+    customerId: z.string().min(1, "Cliente obrigatório"),
+    vehicleId: z.string().min(1, "Veículo obrigatório"),
+    type: z.enum(MAINTENANCE_TYPES).optional(),
+    date: z.string().min(1, "Data obrigatória"),
+    mileage: optionalInt,
+    description: z.string().min(1, "Descrição obrigatória"),
+    laborHours: optionalNumber,
+    technicianId: z.string().optional(),
+    quoteId: z.string().optional(),
+    notes: z.string().optional(),
+    nextServiceDate: z.string().optional(),
+    nextServiceMileage: optionalInt,
+  })
+  .refine(
+    (data) =>
+      data.mileage === undefined ||
+      data.nextServiceMileage === undefined ||
+      data.nextServiceMileage > data.mileage,
+    { path: ["nextServiceMileage"], message: "Deve ser superior à quilometragem atual" }
+  )
+  .refine((data) => !data.nextServiceDate || data.nextServiceDate > data.date, {
+    path: ["nextServiceDate"],
+    message: "Deve ser posterior à data da manutenção",
+  })
 
 export const workshopSettingsSchema = z.object({
   name: z.string().min(1, "Nome obrigatório"),

@@ -1,19 +1,32 @@
 "use client"
 
-import { useTransition, useState } from "react"
+import { useEffect, useTransition, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Loader2, Save, FileText } from "lucide-react"
+import { Loader2, Save, FileText, Package, CalendarClock } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { maintenanceSchema, type MaintenanceInput } from "@/lib/validations"
-import { createMaintenance, updateMaintenance } from "@/app/actions/maintenance"
+import {
+  createMaintenance,
+  updateMaintenance,
+  getPartsSuggestion,
+  type PartsSuggestion,
+} from "@/app/actions/maintenance"
+import {
+  MAINTENANCE_TYPES,
+  MAINTENANCE_TYPE_INFO,
+  isRecurringService,
+  type MaintenanceTypeValue,
+} from "@/lib/maintenance"
+import { formatCurrency, formatDate } from "@/lib/utils"
 import { toast } from "@/hooks/use-toast"
 
 interface InitialData {
@@ -27,7 +40,12 @@ interface InitialData {
   technicianId: string | null
   quoteId: string | null
   notes: string | null
+  type: MaintenanceTypeValue | null
+  nextServiceDate: Date | null
+  nextServiceMileage: number | null
 }
+
+const toDateInput = (date: Date) => new Date(date).toISOString().split("T")[0]
 
 interface MaintenanceFormProps {
   customers: { id: string; name: string }[]
@@ -62,6 +80,28 @@ export function MaintenanceForm({
   const [linkedQuoteId, setLinkedQuoteId] = useState<string>(
     initialData?.quoteId ?? "none"
   )
+  const [selectedType, setSelectedType] = useState<MaintenanceTypeValue | "">(
+    initialData?.type ?? ""
+  )
+  const [suggestion, setSuggestion] = useState<PartsSuggestion | null>(null)
+  const [selectedPartIds, setSelectedPartIds] = useState<string[]>([])
+  const recurring = isRecurringService(selectedType)
+  const suggestParts = !isEdit && recurring && !!selectedVehicleId
+
+  useEffect(() => {
+    let cancelled = false
+    const load = suggestParts
+      ? getPartsSuggestion(selectedVehicleId, selectedType)
+      : Promise.resolve(null)
+    load.then((result) => {
+      if (cancelled) return
+      setSuggestion(result)
+      setSelectedPartIds(result?.parts.map((part) => part.id) ?? [])
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [suggestParts, selectedVehicleId, selectedType])
 
   const filteredVehicles = vehicles.filter(
     (v) => !selectedCustomerId || v.customerId === selectedCustomerId
@@ -80,6 +120,7 @@ export function MaintenanceForm({
     register,
     handleSubmit,
     setValue,
+    getValues,
     formState: { errors },
   } = useForm<MaintenanceInput>({
     resolver: zodResolver(maintenanceSchema) as never,
@@ -87,7 +128,12 @@ export function MaintenanceForm({
       ? {
           customerId: initialData.customerId,
           vehicleId: initialData.vehicleId,
-          date: new Date(initialData.date).toISOString().split("T")[0],
+          type: initialData.type ?? undefined,
+          date: toDateInput(initialData.date),
+          nextServiceDate: initialData.nextServiceDate
+            ? toDateInput(initialData.nextServiceDate)
+            : "",
+          nextServiceMileage: initialData.nextServiceMileage ?? undefined,
           mileage: initialData.mileage ?? undefined,
           description: initialData.description,
           laborHours: initialData.laborHours ?? undefined,
@@ -101,6 +147,15 @@ export function MaintenanceForm({
           date: today,
         },
   })
+
+  const selectType = (type: MaintenanceTypeValue) => {
+    const current = getValues("description")?.trim() ?? ""
+    const isTemplate = MAINTENANCE_TYPES.some((t) => MAINTENANCE_TYPE_INFO[t].template === current)
+    // Só substitui a descrição se estiver vazia ou ainda for o texto de outro tipo.
+    if (!current || isTemplate) setValue("description", MAINTENANCE_TYPE_INFO[type].template)
+    setValue("type", type)
+    setSelectedType(type)
+  }
 
   const onSubmit = (data: MaintenanceInput) => {
     startTransition(async () => {
@@ -122,6 +177,7 @@ export function MaintenanceForm({
         const result = await createMaintenance({
           ...data,
           createQuote,
+          partItemIds: createQuote ? selectedPartIds : [],
           quoteId: createQuote ? undefined : resolvedQuoteId,
         })
         if (result.success) {
@@ -185,6 +241,21 @@ export function MaintenanceForm({
               {errors.vehicleId && <p className="text-xs text-destructive">{errors.vehicleId.message}</p>}
             </div>
 
+            <div className="space-y-2 sm:col-span-2">
+              <Label>Tipo de Manutenção</Label>
+              <Select
+                defaultValue={initialData?.type ?? ""}
+                onValueChange={(v) => selectType(v as MaintenanceTypeValue)}
+              >
+                <SelectTrigger><SelectValue placeholder="Selecionar tipo" /></SelectTrigger>
+                <SelectContent>
+                  {MAINTENANCE_TYPES.map((t) => (
+                    <SelectItem key={t} value={t}>{MAINTENANCE_TYPE_INFO[t].label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
             <div className="space-y-2">
               <Label htmlFor="date">Data *</Label>
               <Input id="date" type="date" {...register("date")} />
@@ -234,6 +305,85 @@ export function MaintenanceForm({
           </div>
         </CardContent>
       </Card>
+
+      {recurring && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <CalendarClock className="h-4 w-4 text-muted-foreground" />
+              Próxima Revisão
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="nextServiceDate">Data</Label>
+                <Input id="nextServiceDate" type="date" {...register("nextServiceDate")} />
+                {errors.nextServiceDate && (
+                  <p className="text-xs text-destructive">{errors.nextServiceDate.message}</p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="nextServiceMileage">Quilometragem</Label>
+                <Input
+                  id="nextServiceMileage"
+                  type="number"
+                  min="0"
+                  placeholder="65000"
+                  {...register("nextServiceMileage")}
+                />
+                {errors.nextServiceMileage && (
+                  <p className="text-xs text-destructive">{errors.nextServiceMileage.message}</p>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {suggestion && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Package className="h-4 w-4 text-muted-foreground" />
+              Pedido de Peças
+            </CardTitle>
+            <p className="text-xs text-muted-foreground">
+              Usadas neste veículo em {formatDate(suggestion.source.date)}
+              {suggestion.source.mileage ? ` aos ${suggestion.source.mileage.toLocaleString("pt-PT")} km` : ""}
+              {" "}({suggestion.source.quoteNumber} · {suggestion.source.typeLabel ?? suggestion.source.description}).
+              {createQuote
+                ? " As selecionadas entram no orçamento novo."
+                : " Ative a criação do orçamento para as incluir."}
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {suggestion.parts.map((part) => (
+              <label key={part.id} className="flex items-start gap-3 text-sm cursor-pointer">
+                <Checkbox
+                  className="mt-0.5"
+                  checked={selectedPartIds.includes(part.id)}
+                  onCheckedChange={(checked) =>
+                    setSelectedPartIds((ids) =>
+                      checked ? [...ids, part.id] : ids.filter((id) => id !== part.id)
+                    )
+                  }
+                />
+                <span className="flex-1 min-w-0">
+                  <span className="block">{part.quantity} × {part.description}</span>
+                  {part.reference && (
+                    <span className="block text-xs text-muted-foreground font-mono">{part.reference}</span>
+                  )}
+                </span>
+                <span className="text-xs text-muted-foreground flex-shrink-0">
+                  {formatCurrency(part.unitPrice)}
+                  {part.discountPct > 0 ? ` (-${part.discountPct}%)` : ""}
+                </span>
+              </label>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Quote linkage */}
       {isEdit ? (

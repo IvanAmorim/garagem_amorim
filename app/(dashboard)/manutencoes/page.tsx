@@ -8,6 +8,9 @@ import Link from "next/link"
 import { formatDate, formatCurrency, decimalToNumber, getQuoteStatusLabel } from "@/lib/utils"
 import type { Metadata } from "next"
 import { DeleteMaintenanceButton } from "@/components/manutencoes/delete-maintenance-button"
+import { MaintenanceStatusButton } from "@/components/manutencoes/maintenance-status-button"
+import { getMaintenanceTypeLabel } from "@/lib/maintenance"
+import { NextServiceInfo } from "@/components/veiculos/next-service"
 
 export const metadata: Metadata = { title: "Manutenções" }
 
@@ -17,14 +20,16 @@ export default async function ManutencoesPage({
   searchParams: Promise<{ search?: string }>
 }) {
   const { search } = await searchParams
-  const records = await getMaintenanceRecords({ search })
+  const records = await getMaintenanceRecords({ search, status: "OPEN" })
 
   return (
     <div className="p-4 lg:p-6 space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold">Manutenções</h1>
-          <p className="text-sm text-muted-foreground">{records.length} registos</p>
+          <p className="text-sm text-muted-foreground">
+            {records.length} em aberto · as concluídas ficam no histórico do veículo
+          </p>
         </div>
         <Button asChild>
           <Link href="/manutencoes/nova">
@@ -47,7 +52,7 @@ export default async function ManutencoesPage({
       {records.length === 0 ? (
         <Card className="p-12 text-center">
           <Wrench className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-          <p className="font-medium">Nenhuma manutenção encontrada</p>
+          <p className="font-medium">Nenhuma manutenção em aberto</p>
           {!search && (
             <Button asChild className="mt-4">
               <Link href="/manutencoes/nova"><Plus className="h-4 w-4" />Nova Manutenção</Link>
@@ -79,6 +84,11 @@ export default async function ManutencoesPage({
                       </div>
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">
+                      {record.type && (
+                        <Badge variant="secondary" className="text-xs">
+                          {getMaintenanceTypeLabel(record.type)}
+                        </Badge>
+                      )}
                       {record.quote && (
                         <Badge variant="outline" className="text-xs">
                           {getQuoteStatusLabel(record.quote.status)}
@@ -88,6 +98,7 @@ export default async function ManutencoesPage({
                         <Calendar className="h-3 w-3" />
                         {formatDate(record.date)}
                       </span>
+                      <MaintenanceStatusButton id={record.id} completed={false} />
                       <Button variant="ghost" size="icon-sm" asChild>
                         <Link href={`/manutencoes/${record.id}/editar`}>
                           <Edit className="h-3.5 w-3.5" />
@@ -163,6 +174,7 @@ export default async function ManutencoesPage({
                         <Gauge className="h-3 w-3" />{record.mileage.toLocaleString("pt-PT")} km
                       </span>
                     )}
+                    <NextServiceInfo next={record} currentMileage={null} />
                     {record.technician && (
                       <span className="flex items-center gap-1">
                         <User className="h-3 w-3" />{record.technician.name}

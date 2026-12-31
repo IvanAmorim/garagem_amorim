@@ -8,6 +8,7 @@ import Link from "next/link"
 import { getFuelTypeLabel } from "@/lib/utils"
 import type { Metadata } from "next"
 import { VehicleActions } from "@/components/veiculos/vehicle-actions"
+import { NextServiceInfo } from "@/components/veiculos/next-service"
 
 export const metadata: Metadata = { title: "Veículos" }
 
@@ -88,6 +89,9 @@ export default async function VeiculosPage({
                     <span>{v._count.maintenanceRecords} serviços</span>
                     <span>·</span>
                     <span>{v._count.quotes} orçamentos</span>
+                  </div>
+                  <div className="mt-1.5 empty:hidden">
+                    <NextServiceInfo next={v.maintenanceRecords[0]} currentMileage={v.mileage} />
                   </div>
                 </div>
                 <VehicleActions vehicleId={v.id} vehiclePlate={v.plate} />

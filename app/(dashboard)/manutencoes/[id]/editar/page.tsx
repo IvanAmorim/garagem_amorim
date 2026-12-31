@@ -66,6 +66,9 @@ export default async function EditarManutencaoPage({
           technicianId: record.technicianId,
           quoteId: record.quoteId,
           notes: record.notes,
+          type: record.type,
+          nextServiceDate: record.nextServiceDate,
+          nextServiceMileage: record.nextServiceMileage,
         }}
       />
     </div>

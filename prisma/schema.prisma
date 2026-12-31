@@ -269,8 +269,30 @@ model LaborItem {
 
 // ============ MAINTENANCE RECORDS ============
 
+enum MaintenanceType {
+  OIL_CHANGE
+  PERIODIC_SERVICE
+  BRAKES
+  TIMING
+  CLUTCH
+  TIRES
+  DIAGNOSTIC
+  REPAIR
+  OTHER
+}
+
+enum MaintenanceStatus {
+  OPEN
+  COMPLETED
+}
+
 model MaintenanceRecord {
   id           String    @id @default(cuid())
+  type         MaintenanceType?
+  status       MaintenanceStatus @default(OPEN)
+  completedAt  DateTime?
+  nextServiceDate    DateTime?
+  nextServiceMileage Int?
   customerId   String
   customer     Customer  @relation(fields: [customerId], references: [id])
   vehicleId    String
@@ -289,6 +311,9 @@ model MaintenanceRecord {
 
   extractedInvoiceItems ExtractedInvoiceItem[]
   uploadedDocuments     UploadedDocument[]
+
+  @@index([status, date])
+  @@index([vehicleId, date])
 }
 
 // ============ WORKSHOP SETTINGS ============

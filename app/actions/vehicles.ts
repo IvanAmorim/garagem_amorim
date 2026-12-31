@@ -60,6 +60,14 @@ export async function getVehicles(search?: string) {
     include: {
       customer: { select: { id: true, name: true, phone: true } },
       _count: { select: { quotes: true, maintenanceRecords: true } },
+      maintenanceRecords: {
+        where: {
+          OR: [{ nextServiceDate: { not: null } }, { nextServiceMileage: { not: null } }],
+        },
+        orderBy: { date: "desc" },
+        take: 1,
+        select: { nextServiceDate: true, nextServiceMileage: true },
+      },
     },
     orderBy: { createdAt: "desc" },
   })
