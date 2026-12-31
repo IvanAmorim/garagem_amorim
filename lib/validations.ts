@@ -139,6 +139,14 @@ export const partsRequestItemSchema = z.object({
   fromStock: z.boolean().optional(),
 })
 
+export const quotePaymentSchema = z.object({
+  amount: z.coerce.number().positive("Valor obrigatório").max(999999),
+  paidAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  method: z.string().trim().max(40).optional(),
+})
+
+export type QuotePaymentInput = z.input<typeof quotePaymentSchema>
+
 export const stockPurchaseItemSchema = z.object({
   description: z.string().trim().min(1, "Descrição obrigatória").max(200),
   reference: z.string().trim().max(100).optional(),

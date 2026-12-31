@@ -5,6 +5,7 @@ import jsPDF from "jspdf"
 import autoTable from "jspdf-autotable"
 import { format } from "date-fns"
 import { pt } from "date-fns/locale"
+import { paymentSummary } from "@/lib/quote-status"
 
 const STATUS_TITLE: Record<string, string> = {
   DRAFT: "ORÇAMENTO",
@@ -32,6 +33,7 @@ export async function GET(
         vehicle: true,
         items: true,
         laborItems: true,
+        payments: { select: { amount: true } },
       },
     }),
     db.workshopSettings.findFirst(),
@@ -219,6 +221,21 @@ export async function GET(
   doc.text("TOTAL:", totalsX, currentY)
   doc.text(formatNum(Number(quote.total)), valueX, currentY, { align: "right" })
   currentY += 10
+
+  const payment = paymentSummary(Number(quote.total), quote.status, quote.payments.map((p) => Number(p.amount)))
+  if (payment.partial) {
+    currentY -= 4
+    doc.setFontSize(9)
+    doc.setFont("helvetica", "normal")
+    doc.setTextColor(80, 80, 80)
+    doc.text("Pago:", totalsX, currentY)
+    doc.text(formatNum(payment.paid), valueX, currentY, { align: "right" })
+    currentY += 5
+    doc.setFont("helvetica", "bold")
+    doc.text("Em falta:", totalsX, currentY)
+    doc.text(formatNum(payment.remaining), valueX, currentY, { align: "right" })
+    currentY += 10
+  }
 
   // ── Notes & Terms ────────────────────────────────────────────────────────
   if (quote.notes) {

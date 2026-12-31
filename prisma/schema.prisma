@@ -248,8 +248,22 @@ model Quote {
   items                 QuoteItem[]
   laborItems            LaborItem[]
   maintenanceRecords    MaintenanceRecord[]
+  payments              QuotePayment[]
   uploadedDocuments     UploadedDocument[]
   extractedInvoiceItems ExtractedInvoiceItem[]
+}
+
+// Pagamentos recebidos por conta de um orçamento (sinal, parcial ou total).
+model QuotePayment {
+  id        String   @id @default(cuid())
+  quoteId   String
+  quote     Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  amount    Decimal  @db.Decimal(10, 2)
+  paidAt    DateTime @default(now())
+  method    String?
+  createdAt DateTime @default(now())
+
+  @@index([quoteId])
 }
 
 model QuoteItem {

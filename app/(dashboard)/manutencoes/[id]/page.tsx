@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { decimalToNumber, formatCurrency, formatDate } from "@/lib/utils"
 import { formatUsage } from "@/lib/vehicle-usage"
 import { JobStatusBadge } from "@/components/manutencoes/job-status-badge"
+import { QuotePayments } from "@/components/orcamentos/quote-payments"
 import { QuoteStatusButton } from "@/components/orcamentos/quote-status-button"
 import { SendQuoteButton } from "@/components/orcamentos/send-quote-button"
 import { isWorkDone } from "@/lib/quote-status"
@@ -41,6 +42,7 @@ export default async function FolhaServicoPage({ params }: { params: Promise<{ i
         include: {
           items: { include: { stockItem: { select: { id: true, name: true, unit: true } } } },
           laborItems: true,
+          payments: { orderBy: { paidAt: "asc" } },
         },
       },
     },
@@ -272,6 +274,21 @@ export default async function FolhaServicoPage({ params }: { params: Promise<{ i
                 </Button>
               </div>
             </div>
+            {decimalToNumber(quote.total) > 0 && (
+              <div className="mt-3 border-t pt-3">
+                <QuotePayments
+                  quoteId={quote.id}
+                  total={decimalToNumber(quote.total)}
+                  status={quote.status}
+                  payments={quote.payments.map((payment) => ({
+                    id: payment.id,
+                    amount: Number(payment.amount),
+                    paidAt: payment.paidAt.toISOString(),
+                    method: payment.method,
+                  }))}
+                />
+              </div>
+            )}
           </Card>
         </>
       ) : (

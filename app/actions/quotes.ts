@@ -349,6 +349,7 @@ export async function getQuotes(search?: string, status?: string) {
     include: {
       customer: { select: { id: true, name: true } },
       vehicle: { select: { id: true, plate: true, brand: true, model: true } },
+      payments: { select: { amount: true } },
     },
     orderBy: { createdAt: "desc" },
   })
@@ -363,6 +364,7 @@ export async function getQuote(id: string) {
       vehicle: { select: { id: true, plate: true, brand: true, model: true } },
       items: { include: { stockItem: { select: { id: true, name: true, unit: true } } } },
       laborItems: true,
+      payments: { orderBy: { paidAt: "asc" } },
       uploadedDocuments: true,
     },
   })
