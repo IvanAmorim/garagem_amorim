@@ -10,23 +10,20 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { maintenanceSchema, type MaintenanceInput } from "@/lib/validations"
-import {
-  createMaintenance,
-  updateMaintenance,
-  getPartsSuggestion,
-  type PartsSuggestion,
-} from "@/app/actions/maintenance"
+import { createMaintenance, updateMaintenance, getPartsSuggestion } from "@/app/actions/maintenance"
+import { PartsList, type PartsListItem } from "@/components/pecas/parts-list"
 import {
   MAINTENANCE_TYPES,
   MAINTENANCE_TYPE_INFO,
+  SERVICE_INTERVAL_KM,
+  defaultNextServiceDate,
   isRecurringService,
   type MaintenanceTypeValue,
 } from "@/lib/maintenance"
-import { formatCurrency, formatDate } from "@/lib/utils"
+import { formatDate } from "@/lib/utils"
 import { toast } from "@/hooks/use-toast"
 
 interface InitialData {
@@ -49,7 +46,7 @@ const toDateInput = (date: Date) => new Date(date).toISOString().split("T")[0]
 
 interface MaintenanceFormProps {
   customers: { id: string; name: string }[]
-  vehicles: { id: string; plate: string; brand: string; model: string; customerId: string }[]
+  vehicles: { id: string; plate: string; brand: string; model: string; customerId: string; mileage: number | null }[]
   technicians: { id: string; name: string | null }[]
   quotes: { id: string; number: string; customerId: string; vehicleId: string | null }[]
   defaultCustomerId?: string
@@ -83,25 +80,37 @@ export function MaintenanceForm({
   const [selectedType, setSelectedType] = useState<MaintenanceTypeValue | "">(
     initialData?.type ?? ""
   )
-  const [suggestion, setSuggestion] = useState<PartsSuggestion | null>(null)
-  const [selectedPartIds, setSelectedPartIds] = useState<string[]>([])
+  // Lista de peças da manutenção nova; depois de criada é gerida no servidor.
+  const [parts, setParts] = useState<PartsListItem[]>([])
+  const [partsSource, setPartsSource] = useState<string | null>(null)
+  const [partsEdited, setPartsEdited] = useState(false)
+  const [nextEdited, setNextEdited] = useState({
+    date: !!initialData?.nextServiceDate,
+    mileage: initialData?.nextServiceMileage != null,
+  })
   const recurring = isRecurringService(selectedType)
-  const suggestParts = !isEdit && recurring && !!selectedVehicleId
+  const suggestParts = !isEdit && recurring && !!selectedVehicleId && !partsEdited
 
   useEffect(() => {
+    if (!suggestParts) return
     let cancelled = false
-    const load = suggestParts
-      ? getPartsSuggestion(selectedVehicleId, selectedType)
-      : Promise.resolve(null)
-    load.then((result) => {
+    getPartsSuggestion(selectedVehicleId).then((suggestion) => {
       if (cancelled) return
-      setSuggestion(result)
-      setSelectedPartIds(result?.parts.map((part) => part.id) ?? [])
+      setParts(
+        (suggestion?.parts ?? []).map((part, index) => ({ ...part, key: `suggested-${index}` }))
+      )
+      setPartsSource(
+        suggestion
+          ? `Peças da revisão de ${formatDate(suggestion.source.date)}${
+              suggestion.source.mileage ? ` aos ${suggestion.source.mileage.toLocaleString("pt-PT")} km` : ""
+            } (${suggestion.source.quoteNumber}). Ajuste a lista ao que vai pedir.`
+          : null
+      )
     })
     return () => {
       cancelled = true
     }
-  }, [suggestParts, selectedVehicleId, selectedType])
+  }, [suggestParts, selectedVehicleId])
 
   const filteredVehicles = vehicles.filter(
     (v) => !selectedCustomerId || v.customerId === selectedCustomerId
@@ -121,6 +130,7 @@ export function MaintenanceForm({
     handleSubmit,
     setValue,
     getValues,
+    watch,
     formState: { errors },
   } = useForm<MaintenanceInput>({
     resolver: zodResolver(maintenanceSchema) as never,
@@ -148,6 +158,19 @@ export function MaintenanceForm({
         },
   })
 
+  const date = watch("date")
+  const mileage = Number(watch("mileage")) || 0
+  const lastMileage = vehicles.find((v) => v.id === selectedVehicleId)?.mileage ?? null
+
+  // Próxima revisão proposta a partir da data e dos km atuais, até ser alterada à mão.
+  useEffect(() => {
+    if (!recurring) return
+    if (!nextEdited.date && date) setValue("nextServiceDate", defaultNextServiceDate(date))
+    if (!nextEdited.mileage) {
+      setValue("nextServiceMileage", mileage ? mileage + SERVICE_INTERVAL_KM : ("" as never))
+    }
+  }, [recurring, date, mileage, nextEdited, setValue])
+
   const selectType = (type: MaintenanceTypeValue) => {
     const current = getValues("description")?.trim() ?? ""
     const isTemplate = MAINTENANCE_TYPES.some((t) => MAINTENANCE_TYPE_INFO[t].template === current)
@@ -155,6 +178,10 @@ export function MaintenanceForm({
     if (!current || isTemplate) setValue("description", MAINTENANCE_TYPE_INFO[type].template)
     setValue("type", type)
     setSelectedType(type)
+    if (!partsEdited && !isRecurringService(type)) {
+      setParts([])
+      setPartsSource(null)
+    }
   }
 
   const onSubmit = (data: MaintenanceInput) => {
@@ -177,7 +204,11 @@ export function MaintenanceForm({
         const result = await createMaintenance({
           ...data,
           createQuote,
-          partItemIds: createQuote ? selectedPartIds : [],
+          parts: parts.map(({ description, reference, quantity }) => ({
+            description,
+            reference: reference ?? undefined,
+            quantity,
+          })),
           quoteId: createQuote ? undefined : resolvedQuoteId,
         })
         if (result.success) {
@@ -263,8 +294,14 @@ export function MaintenanceForm({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="mileage">Quilometragem</Label>
+              <Label htmlFor="mileage">Quilometragem Atual{recurring ? " *" : ""}</Label>
               <Input id="mileage" type="number" min="0" placeholder="50000" {...register("mileage")} />
+              {lastMileage != null && (
+                <p className="text-xs text-muted-foreground">
+                  Último registo: {lastMileage.toLocaleString("pt-PT")} km
+                </p>
+              )}
+              {errors.mileage && <p className="text-xs text-destructive">{errors.mileage.message}</p>}
             </div>
 
             <div className="space-y-2">
@@ -313,12 +350,21 @@ export function MaintenanceForm({
               <CalendarClock className="h-4 w-4 text-muted-foreground" />
               Próxima Revisão
             </CardTitle>
+            <p className="text-xs text-muted-foreground">
+              Proposta: 1 ano e {SERVICE_INTERVAL_KM.toLocaleString("pt-PT")} km depois desta. Confirme ou altere.
+            </p>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="nextServiceDate">Data</Label>
-                <Input id="nextServiceDate" type="date" {...register("nextServiceDate")} />
+                <Input
+                  id="nextServiceDate"
+                  type="date"
+                  {...register("nextServiceDate", {
+                    onChange: () => setNextEdited((edited) => ({ ...edited, date: true })),
+                  })}
+                />
                 {errors.nextServiceDate && (
                   <p className="text-xs text-destructive">{errors.nextServiceDate.message}</p>
                 )}
@@ -330,7 +376,9 @@ export function MaintenanceForm({
                   type="number"
                   min="0"
                   placeholder="65000"
-                  {...register("nextServiceMileage")}
+                  {...register("nextServiceMileage", {
+                    onChange: () => setNextEdited((edited) => ({ ...edited, mileage: true })),
+                  })}
                 />
                 {errors.nextServiceMileage && (
                   <p className="text-xs text-destructive">{errors.nextServiceMileage.message}</p>
@@ -341,7 +389,7 @@ export function MaintenanceForm({
         </Card>
       )}
 
-      {suggestion && (
+      {!isEdit && (
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
@@ -349,38 +397,21 @@ export function MaintenanceForm({
               Pedido de Peças
             </CardTitle>
             <p className="text-xs text-muted-foreground">
-              Usadas neste veículo em {formatDate(suggestion.source.date)}
-              {suggestion.source.mileage ? ` aos ${suggestion.source.mileage.toLocaleString("pt-PT")} km` : ""}
-              {" "}({suggestion.source.quoteNumber} · {suggestion.source.typeLabel ?? suggestion.source.description}).
-              {createQuote
-                ? " As selecionadas entram no orçamento novo."
-                : " Ative a criação do orçamento para as incluir."}
+              {partsSource ?? "Lista de peças a comprar para este serviço. É independente do orçamento."}
             </p>
           </CardHeader>
-          <CardContent className="space-y-2">
-            {suggestion.parts.map((part) => (
-              <label key={part.id} className="flex items-start gap-3 text-sm cursor-pointer">
-                <Checkbox
-                  className="mt-0.5"
-                  checked={selectedPartIds.includes(part.id)}
-                  onCheckedChange={(checked) =>
-                    setSelectedPartIds((ids) =>
-                      checked ? [...ids, part.id] : ids.filter((id) => id !== part.id)
-                    )
-                  }
-                />
-                <span className="flex-1 min-w-0">
-                  <span className="block">{part.quantity} × {part.description}</span>
-                  {part.reference && (
-                    <span className="block text-xs text-muted-foreground font-mono">{part.reference}</span>
-                  )}
-                </span>
-                <span className="text-xs text-muted-foreground flex-shrink-0">
-                  {formatCurrency(part.unitPrice)}
-                  {part.discountPct > 0 ? ` (-${part.discountPct}%)` : ""}
-                </span>
-              </label>
-            ))}
+          <CardContent>
+            <PartsList
+              items={parts}
+              onAdd={(part) => {
+                setPartsEdited(true)
+                setParts((list) => [...list, { ...part, key: crypto.randomUUID() }])
+              }}
+              onRemove={(key) => {
+                setPartsEdited(true)
+                setParts((list) => list.filter((item) => item.key !== key))
+              }}
+            />
           </CardContent>
         </Card>
       )}

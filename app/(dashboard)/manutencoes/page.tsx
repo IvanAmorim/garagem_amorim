@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Plus, Search, Wrench, Gauge, Calendar, User, Package, FileText, StickyNote, Edit } from "lucide-react"
+import { Plus, Search, Wrench, ShoppingCart, Gauge, Calendar, User, Package, FileText, StickyNote, Edit } from "lucide-react"
 import Link from "next/link"
 import { formatDate, formatCurrency, decimalToNumber, getQuoteStatusLabel } from "@/lib/utils"
 import type { Metadata } from "next"
@@ -31,12 +31,20 @@ export default async function ManutencoesPage({
             {records.length} em aberto · as concluídas ficam no histórico do veículo
           </p>
         </div>
-        <Button asChild>
-          <Link href="/manutencoes/nova">
-            <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">Nova Manutenção</span>
-          </Link>
-        </Button>
+        <div className="flex gap-2">
+          <Button asChild variant="outline">
+            <Link href="/pedido-pecas">
+              <ShoppingCart className="h-4 w-4" />
+              <span className="hidden sm:inline">Pedido de Peças</span>
+            </Link>
+          </Button>
+          <Button asChild>
+            <Link href="/manutencoes/nova">
+              <Plus className="h-4 w-4" />
+              <span className="hidden sm:inline">Nova Manutenção</span>
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <form className="relative">
@@ -66,6 +74,7 @@ export default async function ManutencoesPage({
             const laborItems = record.quote?.laborItems ?? []
             const quoteHours = laborItems.reduce((s, i) => s + Number(i.hours), 0)
             const displayHours = quoteHours > 0 ? quoteHours : (record.laborHours ? Number(record.laborHours) : null)
+            const partsToBuy = record.partsRequestItems.filter((item) => !item.purchased)
 
             return (
               <Card key={record.id} className="p-4 hover:shadow-sm transition-shadow">
@@ -152,6 +161,26 @@ export default async function ManutencoesPage({
                             </span>
                           </div>
                         ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Parts still to buy */}
+                  {partsToBuy.length > 0 && (
+                    <div>
+                      <Link href="/pedido-pecas" className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1 hover:text-primary">
+                        Peças por comprar ({partsToBuy.length})
+                      </Link>
+                      <div className="space-y-0.5">
+                        {partsToBuy.slice(0, 4).map((item) => (
+                          <p key={item.id} className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <ShoppingCart className="h-3 w-3 flex-shrink-0" />
+                            {Number(item.quantity)} × {item.description}
+                          </p>
+                        ))}
+                        {partsToBuy.length > 4 && (
+                          <p className="text-xs text-muted-foreground">+{partsToBuy.length - 4} mais</p>
+                        )}
                       </div>
                     </div>
                   )}

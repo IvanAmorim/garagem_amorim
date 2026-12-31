@@ -2,19 +2,16 @@
 
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
-import { maintenanceSchema, type MaintenanceInput } from "@/lib/validations"
+import {
+  maintenanceSchema,
+  partsRequestItemSchema,
+  type MaintenanceInput,
+  type PartsRequestItemInput,
+} from "@/lib/validations"
 import type { ActionResult } from "@/types"
 import { auth } from "@/auth"
 import { generateNextQuoteNumber } from "@/app/actions/quotes"
-import { recalculateQuoteTotals } from "@/lib/quote-totals"
-import {
-  MAINTENANCE_TYPES,
-  getMaintenanceTypeLabel,
-  isEngineOil,
-  isRecurringService,
-  isServicePart,
-  type MaintenanceTypeValue,
-} from "@/lib/maintenance"
+import { isEngineOil, isFilter, isRecurringService, isServicePart } from "@/lib/maintenance"
 
 async function requireAuth() {
   const session = await auth()
@@ -48,41 +45,13 @@ function revalidateMaintenance(vehicleId: string, customerId: string) {
   revalidatePath(`/clientes/${customerId}`)
 }
 
-// Copia para o orçamento novo as peças escolhidas de um serviço anterior do mesmo veículo.
-async function copyPartsToQuote(quoteId: string, vehicleId: string, partItemIds: string[]) {
-  if (partItemIds.length === 0) return
-  const parts = await db.quoteItem.findMany({
-    where: { id: { in: partItemIds }, quote: { vehicleId } },
-  })
-  if (parts.length === 0) return
-
-  await db.quoteItem.createMany({
-    data: parts.map((part) => {
-      const quantity = Number(part.quantity)
-      const unitPrice = Number(part.unitPrice)
-      const discountPct = Number(part.discountPct)
-      const taxRate = Number(part.taxRate)
-      return {
-        quoteId,
-        description: part.description,
-        reference: part.reference,
-        quantity,
-        unitPrice,
-        discountPct,
-        taxRate,
-        total: quantity * unitPrice * (1 - discountPct / 100) * (1 + taxRate / 100),
-      }
-    }),
-  })
-  await recalculateQuoteTotals(quoteId)
-}
-
 export async function createMaintenance(
-  data: MaintenanceInput & { createQuote?: boolean; partItemIds?: string[] }
+  data: MaintenanceInput & { createQuote?: boolean; parts?: PartsRequestItemInput[] }
 ): Promise<ActionResult<{ id: string; quoteId?: string }>> {
   await requireAuth()
   const parsed = maintenanceSchema.safeParse(data)
-  if (!parsed.success) return { success: false, error: "Dados inválidos" }
+  const parts = partsRequestItemSchema.array().max(100).safeParse(data.parts ?? [])
+  if (!parsed.success || !parts.success) return { success: false, error: "Dados inválidos" }
 
   let quoteId: string | undefined
 
@@ -109,16 +78,13 @@ export async function createMaintenance(
     })
 
     quoteId = quote.id
-    const partItemIds = Array.isArray(data.partItemIds)
-      ? data.partItemIds.filter((id) => typeof id === "string")
-      : []
-    await copyPartsToQuote(quote.id, parsed.data.vehicleId, partItemIds)
   }
 
   const record = await db.maintenanceRecord.create({
     data: {
       ...toRecordData(parsed.data),
       quoteId: quoteId || parsed.data.quoteId || null,
+      partsRequestItems: { create: parts.data },
     },
   })
 
@@ -218,6 +184,7 @@ export async function getMaintenanceRecords(filters?: {
           },
         },
       },
+      partsRequestItems: { orderBy: { createdAt: "asc" } },
     },
     orderBy: { date: "desc" },
   })
@@ -228,29 +195,14 @@ export interface PartsSuggestion {
     date: Date
     mileage: number | null
     description: string
-    typeLabel: string | null
     quoteNumber: string
   }
-  parts: {
-    id: string
-    description: string
-    reference: string | null
-    quantity: number
-    unitPrice: number
-    discountPct: number
-  }[]
+  parts: { description: string; reference: string | null; quantity: number }[]
 }
 
-// Peças a pedir para uma revisão, tiradas do último serviço equivalente do veículo.
-export async function getPartsSuggestion(
-  vehicleId: string,
-  type: string
-): Promise<PartsSuggestion | null> {
+// Peças a pedir para uma revisão: as que foram faturadas na última revisão do veículo.
+export async function getPartsSuggestion(vehicleId: string): Promise<PartsSuggestion | null> {
   await requireAuth()
-  if (!isRecurringService(type) || !MAINTENANCE_TYPES.includes(type as MaintenanceTypeValue)) {
-    return null
-  }
-  const serviceType = type as MaintenanceTypeValue
 
   const records = await db.maintenanceRecord.findMany({
     where: { vehicleId, quote: { items: { some: {} } } },
@@ -264,14 +216,7 @@ export async function getPartsSuggestion(
         select: {
           number: true,
           items: {
-            select: {
-              id: true,
-              description: true,
-              reference: true,
-              quantity: true,
-              unitPrice: true,
-              discountPct: true,
-            },
+            select: { description: true, reference: true, quantity: true },
             orderBy: { description: "asc" },
           },
         },
@@ -281,17 +226,15 @@ export async function getPartsSuggestion(
 
   const candidates = records.flatMap((record) => {
     if (!record.quote) return []
-    const parts = record.quote.items.filter((item) => isServicePart(item, serviceType))
-    const hasOil = parts.some(isEngineOil)
+    const parts = record.quote.items.filter(isServicePart)
+    const isService = isRecurringService(record.type)
     // Um serviço sem tipo só conta se as peças mostrarem que foi mesmo uma revisão.
-    const looksLikeService =
-      serviceType === "OIL_CHANGE" ? hasOil : hasOil && parts.some((p) => !isEngineOil(p) && /filtro/i.test(p.description))
-    const sameType = record.type === serviceType
-    if (parts.length === 0 || (!sameType && !looksLikeService)) return []
-    return [{ record, quote: record.quote, parts, sameType }]
+    const looksLikeService = parts.some(isEngineOil) && parts.some(isFilter)
+    if (parts.length === 0 || (!isService && !looksLikeService)) return []
+    return [{ record, quote: record.quote, parts, isService }]
   })
 
-  const match = candidates.find((c) => c.sameType) ?? candidates[0]
+  const match = candidates.find((c) => c.isService) ?? candidates[0]
   if (!match) return null
 
   return {
@@ -299,16 +242,12 @@ export async function getPartsSuggestion(
       date: match.record.date,
       mileage: match.record.mileage,
       description: match.record.description,
-      typeLabel: getMaintenanceTypeLabel(match.record.type),
       quoteNumber: match.quote.number,
     },
     parts: match.parts.map((part) => ({
-      id: part.id,
-      description: part.description,
+      description: part.description.trim(),
       reference: part.reference,
       quantity: Number(part.quantity),
-      unitPrice: Number(part.unitPrice),
-      discountPct: Number(part.discountPct),
     })),
   }
 }

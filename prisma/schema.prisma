@@ -270,7 +270,6 @@ model LaborItem {
 // ============ MAINTENANCE RECORDS ============
 
 enum MaintenanceType {
-  OIL_CHANGE
   PERIODIC_SERVICE
   BRAKES
   TIMING
@@ -312,8 +311,25 @@ model MaintenanceRecord {
   extractedInvoiceItems ExtractedInvoiceItem[]
   uploadedDocuments     UploadedDocument[]
 
+  partsRequestItems     PartsRequestItem[]
+
   @@index([status, date])
   @@index([vehicleId, date])
+}
+
+// Lista de peças a comprar para uma manutenção. Independente do orçamento:
+// o que se pede pode não ser o que acaba por ser comprado e faturado.
+model PartsRequestItem {
+  id                  String            @id @default(cuid())
+  maintenanceRecordId String
+  maintenanceRecord   MaintenanceRecord @relation(fields: [maintenanceRecordId], references: [id], onDelete: Cascade)
+  description         String
+  reference           String?
+  quantity            Decimal           @default(1) @db.Decimal(10, 3)
+  purchased           Boolean           @default(false)
+  createdAt           DateTime          @default(now())
+
+  @@index([maintenanceRecordId])
 }
 
 // ============ WORKSHOP SETTINGS ============

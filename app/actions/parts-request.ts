@@ -1,0 +1,73 @@
+"use server"
+
+import { revalidatePath } from "next/cache"
+import { db } from "@/lib/db"
+import { auth } from "@/auth"
+import { partsRequestItemSchema, type PartsRequestItemInput } from "@/lib/validations"
+import type { ActionResult } from "@/types"
+
+async function requireAuth() {
+  const session = await auth()
+  if (!session) throw new Error("Não autenticado")
+}
+
+function revalidatePartsRequest() {
+  revalidatePath("/pedido-pecas")
+  revalidatePath("/manutencoes")
+}
+
+export async function addPartsRequestItems(
+  maintenanceRecordId: string,
+  items: PartsRequestItemInput[]
+): Promise<ActionResult> {
+  await requireAuth()
+  const parsed = partsRequestItemSchema.array().min(1).max(100).safeParse(items)
+  if (!parsed.success) return { success: false, error: "Dados inválidos" }
+
+  const record = await db.maintenanceRecord.findUnique({
+    where: { id: maintenanceRecordId },
+    select: { id: true },
+  })
+  if (!record) return { success: false, error: "Manutenção não encontrada" }
+
+  await db.partsRequestItem.createMany({
+    data: parsed.data.map((item) => ({ ...item, maintenanceRecordId })),
+  })
+  revalidatePartsRequest()
+  return { success: true, data: undefined }
+}
+
+export async function setPartsRequestItemPurchased(
+  id: string,
+  purchased: boolean
+): Promise<ActionResult> {
+  await requireAuth()
+  await db.partsRequestItem.update({ where: { id }, data: { purchased: purchased === true } })
+  revalidatePartsRequest()
+  return { success: true, data: undefined }
+}
+
+export async function removePartsRequestItem(id: string): Promise<ActionResult> {
+  await requireAuth()
+  await db.partsRequestItem.delete({ where: { id } })
+  revalidatePartsRequest()
+  return { success: true, data: undefined }
+}
+
+// Manutenções em aberto, com a respetiva lista de peças a comprar.
+export async function getOpenPartsRequests() {
+  await requireAuth()
+  return db.maintenanceRecord.findMany({
+    where: { status: "OPEN" },
+    orderBy: { date: "desc" },
+    select: {
+      id: true,
+      date: true,
+      description: true,
+      type: true,
+      customer: { select: { name: true } },
+      vehicle: { select: { id: true, plate: true, brand: true, model: true, year: true, engineCode: true } },
+      partsRequestItems: { orderBy: { createdAt: "asc" } },
+    },
+  })
+}

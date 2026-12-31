@@ -6,6 +6,9 @@ import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { MaintenanceForm } from "@/components/manutencoes/maintenance-form"
 import type { Metadata } from "next"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { PartsRequest } from "@/components/pecas/parts-request"
+import { isRecurringService } from "@/lib/maintenance"
 
 export const metadata: Metadata = { title: "Editar Manutenção" }
 
@@ -19,12 +22,15 @@ export default async function EditarManutencaoPage({
 
   const { id } = await params
 
-  const record = await db.maintenanceRecord.findUnique({ where: { id } })
+  const record = await db.maintenanceRecord.findUnique({
+    where: { id },
+    include: { partsRequestItems: { orderBy: { createdAt: "asc" } } },
+  })
   if (!record) notFound()
 
   const [customers, vehicles, technicians, quotes] = await Promise.all([
     db.customer.findMany({ select: { id: true, name: true }, where: { status: "ACTIVE" }, orderBy: { name: "asc" } }),
-    db.vehicle.findMany({ select: { id: true, plate: true, brand: true, model: true, customerId: true }, orderBy: { plate: "asc" } }),
+    db.vehicle.findMany({ select: { id: true, plate: true, brand: true, model: true, customerId: true, mileage: true }, orderBy: { plate: "asc" } }),
     db.user.findMany({ select: { id: true, name: true }, where: { role: { in: ["ADMIN", "MECHANIC"] } }, orderBy: { name: "asc" } }),
     db.quote.findMany({
       select: { id: true, number: true, customerId: true, vehicleId: true },
@@ -71,6 +77,22 @@ export default async function EditarManutencaoPage({
           nextServiceMileage: record.nextServiceMileage,
         }}
       />
+      <Card>
+        <CardHeader><CardTitle className="text-base">Pedido de Peças</CardTitle></CardHeader>
+        <CardContent>
+          <PartsRequest
+            maintenanceId={record.id}
+            suggestFromVehicleId={isRecurringService(record.type) ? record.vehicleId : undefined}
+            items={record.partsRequestItems.map((item) => ({
+              id: item.id,
+              description: item.description,
+              reference: item.reference,
+              quantity: Number(item.quantity),
+              purchased: item.purchased,
+            }))}
+          />
+        </CardContent>
+      </Card>
     </div>
   )
 }

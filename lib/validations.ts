@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { MAINTENANCE_TYPES } from "@/lib/maintenance"
+import { MAINTENANCE_TYPES, isRecurringService } from "@/lib/maintenance"
 
 export const loginSchema = z.object({
   email: z.string().email("Email inválido"),
@@ -114,6 +114,10 @@ export const maintenanceSchema = z
     nextServiceDate: z.string().optional(),
     nextServiceMileage: optionalInt,
   })
+  .refine((data) => !isRecurringService(data.type) || data.mileage !== undefined, {
+    path: ["mileage"],
+    message: "Indique a quilometragem atual do veículo",
+  })
   .refine(
     (data) =>
       data.mileage === undefined ||
@@ -125,6 +129,14 @@ export const maintenanceSchema = z
     path: ["nextServiceDate"],
     message: "Deve ser posterior à data da manutenção",
   })
+
+export const partsRequestItemSchema = z.object({
+  description: z.string().trim().min(1, "Descrição obrigatória").max(200),
+  reference: z.string().trim().max(100).optional(),
+  quantity: z.coerce.number().positive().max(9999).default(1),
+})
+
+export type PartsRequestItemInput = z.input<typeof partsRequestItemSchema>
 
 export const workshopSettingsSchema = z.object({
   name: z.string().min(1, "Nome obrigatório"),

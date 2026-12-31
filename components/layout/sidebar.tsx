@@ -15,6 +15,7 @@ import {
   Scan,
   ShieldCheck,
   Lightbulb,
+  ShoppingCart,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useState } from "react"
@@ -27,6 +28,7 @@ const navItems = [
   { href: "/stock", label: "Stock", icon: Package },
   { href: "/orcamentos", label: "Orçamentos", icon: FileText },
   { href: "/manutencoes", label: "Manutenções", icon: Wrench },
+  { href: "/pedido-pecas", label: "Pedido de Peças", icon: ShoppingCart },
   { href: "/pecas-por-atribuir", label: "Peças por Atribuir", icon: Scan },
   { href: "/configuracoes", label: "Configurações", icon: Settings },
 ]

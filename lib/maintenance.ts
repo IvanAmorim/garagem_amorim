@@ -1,5 +1,4 @@
 export const MAINTENANCE_TYPES = [
-  "OIL_CHANGE",
   "PERIODIC_SERVICE",
   "BRAKES",
   "TIMING",
@@ -19,12 +18,8 @@ interface MaintenanceTypeInfo {
 }
 
 export const MAINTENANCE_TYPE_INFO: Record<MaintenanceTypeValue, MaintenanceTypeInfo> = {
-  OIL_CHANGE: {
-    label: "Troca de óleo",
-    template: "Troca de óleo e filtro de óleo.",
-  },
   PERIODIC_SERVICE: {
-    label: "Revisão periódica",
+    label: "Revisão periódica / troca de óleo",
     template:
       "Revisão periódica: troca de óleo e filtro de óleo, filtro de ar, filtro de habitáculo e filtro de combustível. Verificação de níveis, travões, pneus e luzes.",
   },
@@ -45,9 +40,20 @@ export function getMaintenanceTypeLabel(type: string | null | undefined): string
   return MAINTENANCE_TYPE_INFO[type as MaintenanceTypeValue]?.label ?? type
 }
 
-// Tipos que se repetem por intervalo: têm próxima revisão e peças recorrentes.
+// Serviço que se repete por intervalo: tem próxima revisão e peças recorrentes.
 export function isRecurringService(type: string | null | undefined): boolean {
-  return type === "OIL_CHANGE" || type === "PERIODIC_SERVICE"
+  return type === "PERIODIC_SERVICE"
+}
+
+export const SERVICE_INTERVAL_KM = 15000
+export const SERVICE_INTERVAL_MONTHS = 12
+
+// Datas no formato dos campos <input type="date"> (AAAA-MM-DD).
+export function defaultNextServiceDate(date: string): string {
+  const next = new Date(`${date}T00:00:00Z`)
+  if (Number.isNaN(next.getTime())) return ""
+  next.setUTCMonth(next.getUTCMonth() + SERVICE_INTERVAL_MONTHS)
+  return next.toISOString().split("T")[0]
 }
 
 function normalize(text: string): string {
@@ -59,10 +65,8 @@ function normalize(text: string): string {
 
 const ENGINE_OIL = /\bOLEO\b/
 const OTHER_OIL = /\b(DIRE\w*|CAIXA|TRAV\w*|HIDRAUL\w*|FILTRO)\b/
-const OIL_FILTER = /\bFILTRO\b.*\bOLEO\b/
 const ANY_FILTER = /\bFILTROS?\b/
 const SPARK_PLUGS = /\bVELAS?\b/
-const OIL_ECO_TAX = /ECO-?\s?LUB|ECOTAXA/
 
 interface PartLike {
   description: string
@@ -74,13 +78,13 @@ export function isEngineOil(part: PartLike): boolean {
   return ENGINE_OIL.test(text) && !OTHER_OIL.test(text)
 }
 
-// Consumíveis que se voltam a pedir numa revisão do mesmo tipo.
-export function isServicePart(part: PartLike, type: MaintenanceTypeValue): boolean {
-  const description = normalize(part.description)
-  const text = `${description} ${normalize(part.reference ?? "")}`
-  if (isEngineOil(part) || OIL_ECO_TAX.test(text)) return true
-  if (type === "OIL_CHANGE") return OIL_FILTER.test(description)
-  return ANY_FILTER.test(description) || SPARK_PLUGS.test(description)
+export function isFilter(part: PartLike): boolean {
+  return ANY_FILTER.test(normalize(part.description))
+}
+
+// Consumíveis que se voltam a pedir numa revisão periódica.
+export function isServicePart(part: PartLike): boolean {
+  return isEngineOil(part) || isFilter(part) || SPARK_PLUGS.test(normalize(part.description))
 }
 
 export interface NextService {
