@@ -37,12 +37,7 @@ export function InstallPrompt() {
 
   if (!deferred) return null
 
-  const install = async () => {
-    await deferred.prompt()
-    await deferred.userChoice
-    setDeferred(null)
-  }
-
+  // Fechada uma vez, não volta: nem pelo X, nem por recusar a janela do sistema.
   const dismiss = () => {
     try {
       localStorage.setItem(DISMISSED_KEY, "1")
@@ -50,12 +45,19 @@ export function InstallPrompt() {
     setDeferred(null)
   }
 
+  const install = async () => {
+    await deferred.prompt()
+    const { outcome } = await deferred.userChoice
+    if (outcome === "dismissed") dismiss()
+    else setDeferred(null)
+  }
+
   return (
     <div className="fixed inset-x-4 bottom-[calc(8.5rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-sm items-center gap-3 rounded-xl border bg-background p-3 shadow-lg lg:bottom-6">
       <Download className="h-4 w-4 shrink-0 text-muted-foreground" />
       <p className="flex-1 text-sm">Instale a app no telemóvel para trabalhar também sem rede.</p>
       <Button size="sm" onClick={install}>Instalar</Button>
-      <button type="button" onClick={dismiss} aria-label="Fechar" className="text-muted-foreground hover:text-foreground">
+      <button type="button" onClick={dismiss} aria-label="Fechar" className="-m-2 p-3 text-muted-foreground hover:text-foreground">
         <X className="h-4 w-4" />
       </button>
     </div>
