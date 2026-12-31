@@ -37,8 +37,7 @@ export async function addPartsRequestItems(
   if (!record) return { success: false, error: "Manutenção não encontrada" }
 
   await db.partsRequestItem.createMany({
-    // O que vem do stock já existe na oficina, por isso não fica por comprar.
-    data: parsed.data.map((item) => ({ ...item, purchased: item.fromStock === true, maintenanceRecordId })),
+    data: parsed.data.map((item) => ({ ...item, maintenanceRecordId })),
   })
   await touchMaintenance(maintenanceRecordId)
   return { success: true, data: undefined }
