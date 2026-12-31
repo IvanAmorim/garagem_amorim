@@ -59,8 +59,10 @@ async function cropAndCompress(
   )
   const raw = new File([blob], fileName.replace(/\.[^.]+$/, ".jpg"), { type: "image/jpeg" })
   const compressed = await imageCompression(raw, {
-    maxWidthOrHeight: 1400,
-    initialQuality: 0.75,
+    // Resolução suficiente para ler a tabela; o envio fica abaixo do limite de 4,5 MB da Vercel.
+    maxWidthOrHeight: 2600,
+    maxSizeMB: 3,
+    initialQuality: 0.88,
     useWebWorker: true,
   })
   return new File([compressed], raw.name, { type: "image/jpeg" })

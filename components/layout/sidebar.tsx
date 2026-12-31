@@ -3,44 +3,20 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
-  LayoutDashboard,
-  Users,
-  Car,
-  Package,
-  FileText,
   Wrench,
-  Settings,
   ChevronLeft,
   ChevronRight,
-  Scan,
-  ShieldCheck,
-  Lightbulb,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useState } from "react"
 import { useSession } from "next-auth/react"
-
-const navItems = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/clientes", label: "Clientes", icon: Users },
-  { href: "/veiculos", label: "Veículos", icon: Car },
-  { href: "/stock", label: "Stock", icon: Package },
-  { href: "/orcamentos", label: "Orçamentos", icon: FileText },
-  { href: "/manutencoes", label: "Manutenções", icon: Wrench },
-  { href: "/pecas-por-atribuir", label: "Peças por Atribuir", icon: Scan },
-  { href: "/configuracoes", label: "Configurações", icon: Settings },
-]
-
-const adminNavItems = [
-  { href: "/utilizadores", label: "Utilizadores", icon: ShieldCheck },
-  { href: "/sugestoes", label: "Sugestões", icon: Lightbulb },
-]
+import { navItemsFor } from "@/lib/navigation"
 
 export function Sidebar() {
   const pathname = usePathname()
   const [collapsed, setCollapsed] = useState(false)
   const { data: session } = useSession()
-  const items = session?.user?.role === "ADMIN" ? [...navItems, ...adminNavItems] : navItems
+  const items = navItemsFor(session?.user?.role)
 
   return (
     <aside

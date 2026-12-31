@@ -71,6 +71,67 @@ export default async function DashboardPage() {
         <p className="text-sm text-muted-foreground">Visão geral da oficina</p>
       </div>
 
+      {/* Open maintenance: one click to the service sheet */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-base">Manutenções em Execução</CardTitle>
+            <Link href="/manutencoes" className="text-sm text-primary hover:underline">
+              Ver todas
+            </Link>
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          {stats.recentMaintenance.length === 0 ? (
+            <div className="p-6 text-center text-sm text-muted-foreground">
+              Sem manutenções em execução
+            </div>
+          ) : (
+            <div className="divide-y">
+              {stats.recentMaintenance.map((record) => (
+                <div key={record.id} className="relative flex items-start gap-3 p-4 hover:bg-muted/50 transition-colors">
+                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center mt-0.5">
+                    <Wrench className="h-4 w-4 text-primary" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        {/* A ligação cobre o cartão todo; o orçamento fica por cima dela. */}
+                        <Link
+                          href={`/manutencoes/${record.id}`}
+                          className="text-sm font-medium truncate block after:absolute after:inset-0"
+                        >
+                          {record.customer.name}
+                        </Link>
+                        <p className="text-xs text-muted-foreground">
+                          {record.vehicle.brand} {record.vehicle.model} · {record.vehicle.plate}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
+                          {record.description}
+                        </p>
+                      </div>
+                      <div className="flex flex-col items-end gap-1 flex-shrink-0">
+                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <Calendar className="h-3 w-3" />
+                          {formatDate(record.date)}
+                        </div>
+                        {record.quote && (
+                          <Link href={`/orcamentos/${record.quote.id}`} className="relative z-10">
+                            <Badge variant="outline" className="text-xs hover:border-primary hover:text-primary">
+                              {record.quote.number}
+                            </Badge>
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       {/* KPI Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
         <KpiCard
@@ -86,18 +147,18 @@ export default async function DashboardPage() {
           href="/veiculos"
         />
         <KpiCard
-          title="Orçamentos Pendentes"
+          title="Em Execução"
           value={stats.pendingQuotes}
           icon={FileText}
-          href="/orcamentos?status=SENT"
+          href="/orcamentos?status=IN_PROGRESS"
           variant={stats.pendingQuotes > 0 ? "warning" : "default"}
         />
         <KpiCard
-          title="Orçamentos Aprovados"
+          title="Concluídos por Pagar"
           value={stats.approvedQuotes}
           icon={CheckCircle}
-          href="/orcamentos?status=APPROVED"
-          variant={stats.approvedQuotes > 0 ? "success" : "default"}
+          href="/orcamentos?status=COMPLETED"
+          variant={stats.approvedQuotes > 0 ? "warning" : "default"}
         />
       </div>
 
@@ -131,58 +192,6 @@ export default async function DashboardPage() {
         />
       </div>
 
-      {/* Recent Maintenance */}
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-base">Últimas Manutenções</CardTitle>
-            <Link href="/manutencoes" className="text-sm text-primary hover:underline">
-              Ver todas
-            </Link>
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          {stats.recentMaintenance.length === 0 ? (
-            <div className="p-6 text-center text-sm text-muted-foreground">
-              Sem manutenções registadas
-            </div>
-          ) : (
-            <div className="divide-y">
-              {stats.recentMaintenance.map((record) => (
-                <div key={record.id} className="flex items-start gap-3 p-4">
-                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center mt-0.5">
-                    <Wrench className="h-4 w-4 text-primary" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-medium truncate">{record.customer.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {record.vehicle.brand} {record.vehicle.model} · {record.vehicle.plate}
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
-                          {record.description}
-                        </p>
-                      </div>
-                      <div className="flex flex-col items-end gap-1 flex-shrink-0">
-                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                          <Calendar className="h-3 w-3" />
-                          {formatDate(record.date)}
-                        </div>
-                        {record.quote && (
-                          <Badge variant="outline" className="text-xs">
-                            {record.quote.number}
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
     </div>
   )
 }

@@ -86,6 +86,7 @@ export default async function PecasPorAtribuirPage({
               uploadedAt: item.uploadedDocument.uploadedAt,
               invoiceRef: item.uploadedDocument.invoiceRef,
               invoiceDate: item.uploadedDocument.invoiceDate,
+              hasImage: !!item.uploadedDocument.image,
             },
           }))}
           customers={customers}

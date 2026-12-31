@@ -111,6 +111,11 @@ enum TransmissionType {
   OTHER
 }
 
+enum VehicleKind {
+  ROAD
+  TRACTOR
+}
+
 model Vehicle {
   id               String            @id @default(cuid())
   plate            String            @unique
@@ -118,7 +123,9 @@ model Vehicle {
   model            String
   year             Int?
   vin              String?
+  // Quilómetros num carro ou carrinha, horas de trabalho num trator.
   mileage          Int?
+  kind             VehicleKind       @default(ROAD)
   fuelType         FuelType          @default(GASOLINE)
   transmissionType TransmissionType?
   engineCode       String?
@@ -269,8 +276,29 @@ model LaborItem {
 
 // ============ MAINTENANCE RECORDS ============
 
+enum MaintenanceType {
+  PERIODIC_SERVICE
+  BRAKES
+  TIMING
+  CLUTCH
+  TIRES
+  DIAGNOSTIC
+  REPAIR
+  OTHER
+}
+
+enum MaintenanceStatus {
+  OPEN
+  COMPLETED
+}
+
 model MaintenanceRecord {
   id           String    @id @default(cuid())
+  type         MaintenanceType?
+  status       MaintenanceStatus @default(OPEN)
+  completedAt  DateTime?
+  nextServiceDate    DateTime?
+  nextServiceMileage Int?
   customerId   String
   customer     Customer  @relation(fields: [customerId], references: [id])
   vehicleId    String
@@ -289,6 +317,26 @@ model MaintenanceRecord {
 
   extractedInvoiceItems ExtractedInvoiceItem[]
   uploadedDocuments     UploadedDocument[]
+
+  partsRequestItems     PartsRequestItem[]
+
+  @@index([status, date])
+  @@index([vehicleId, date])
+}
+
+// Lista de peças a comprar para uma manutenção. Independente do orçamento:
+// o que se pede pode não ser o que acaba por ser comprado e faturado.
+model PartsRequestItem {
+  id                  String            @id @default(cuid())
+  maintenanceRecordId String
+  maintenanceRecord   MaintenanceRecord @relation(fields: [maintenanceRecordId], references: [id], onDelete: Cascade)
+  description         String
+  reference           String?
+  quantity            Decimal           @default(1) @db.Decimal(10, 3)
+  purchased           Boolean           @default(false)
+  createdAt           DateTime          @default(now())
+
+  @@index([maintenanceRecordId])
 }
 
 // ============ WORKSHOP SETTINGS ============
@@ -324,10 +372,26 @@ model UploadedDocument {
   maintenance   MaintenanceRecord? @relation(fields: [maintenanceId], references: [id])
   invoiceRef    String?
   invoiceDate   DateTime?
+  supplierName  String?
+  supplierNif   String?
+  documentType  String?
+  // A soma das linhas bate com o total do documento? null quando não há total para comparar.
+  totalsMatch   Boolean?
+  totalsNote    String?
   uploadedAt    DateTime           @default(now())
 
   extractedItems ExtractedInvoiceItem[]
   quoteItems     QuoteItem[]            @relation("QuoteItemDocument")
+  image          UploadedDocumentImage?
+}
+
+// Imagem da fatura tal como foi enviada para leitura. Fica numa tabela à parte
+// para as consultas de documentos não carregarem os bytes.
+model UploadedDocumentImage {
+  documentId String           @id
+  document   UploadedDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  mimeType   String
+  data       Bytes
 }
 
 // ============ EXTRACTED INVOICE ITEMS (OCR) ============

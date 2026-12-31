@@ -19,7 +19,7 @@ export default async function EditarVeiculoPage({ params }: { params: Promise<{ 
   const [vehicle, customers] = await Promise.all([
     getVehicle(id),
     db.customer.findMany({
-      select: { id: true, name: true },
+      select: { id: true, name: true, phone: true },
       where: { status: "ACTIVE" },
       orderBy: { name: "asc" },
     }),
@@ -46,6 +46,7 @@ export default async function EditarVeiculoPage({ params }: { params: Promise<{ 
         year: vehicle.year,
         vin: vehicle.vin,
         mileage: vehicle.mileage,
+        kind: vehicle.kind,
         fuelType: vehicle.fuelType,
         transmissionType: vehicle.transmissionType ?? null,
         engineCode: vehicle.engineCode ?? null,

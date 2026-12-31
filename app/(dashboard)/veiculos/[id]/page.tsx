@@ -8,6 +8,11 @@ import { ArrowLeft, Edit, Plus, FileText, Wrench, Gauge, Hash, Fuel, User, Packa
 import Link from "next/link"
 import { formatDate, formatCurrency, decimalToNumber, getFuelTypeLabel, getQuoteStatusLabel, getTransmissionTypeLabel } from "@/lib/utils"
 import type { Metadata } from "next"
+import { formatUsage } from "@/lib/vehicle-usage"
+import { JobStatusBadge } from "@/components/manutencoes/job-status-badge"
+import { NextServiceInfo } from "@/components/veiculos/next-service"
+import { MaintenanceStatusButton } from "@/components/manutencoes/maintenance-status-button"
+import { getMaintenanceTypeLabel } from "@/lib/maintenance"
 
 export const metadata: Metadata = { title: "Ficha do Veículo" }
 
@@ -15,6 +20,10 @@ export default async function VeiculoDetailPage({ params }: { params: Promise<{ 
   const { id } = await params
   const vehicle = await getVehicle(id)
   if (!vehicle) notFound()
+
+  const nextService = vehicle.maintenanceRecords.find(
+    (m) => m.nextServiceDate || m.nextServiceMileage != null
+  )
 
   return (
     <div className="p-4 lg:p-6 space-y-4">
@@ -54,11 +63,11 @@ export default async function VeiculoDetailPage({ params }: { params: Promise<{ 
             </div>
           </Card>
         )}
-        {vehicle.mileage && (
+        {!!vehicle.mileage && (
           <Card className="p-3">
             <div className="flex items-center gap-2 text-sm">
               <Gauge className="h-4 w-4 text-muted-foreground" />
-              <span>{vehicle.mileage.toLocaleString("pt-PT")} km</span>
+              <span>{formatUsage(vehicle.mileage, vehicle.kind)}</span>
             </div>
           </Card>
         )}
@@ -76,6 +85,11 @@ export default async function VeiculoDetailPage({ params }: { params: Promise<{ 
               <Hash className="h-4 w-4 text-muted-foreground" />
               <span className="text-xs font-mono truncate">{vehicle.vin}</span>
             </div>
+          </Card>
+        )}
+        {nextService && (
+          <Card className="p-3 col-span-2 sm:col-span-4">
+            <NextServiceInfo next={nextService} currentMileage={vehicle.mileage} kind={vehicle.kind} />
           </Card>
         )}
         <Card className="p-3 col-span-2 sm:col-span-4">
@@ -130,19 +144,20 @@ export default async function VeiculoDetailPage({ params }: { params: Promise<{ 
                 const quoteItems = m.quote?.items ?? []
                 const laborItems = m.quote?.laborItems ?? []
                 const quoteHours = laborItems.reduce((s, i) => s + Number(i.hours), 0)
-                const displayHours = quoteHours > 0 ? quoteHours : (m.laborHours ? Number(m.laborHours) : null)
+                const displayHours = quoteHours > 0 ? quoteHours : (Number(m.laborHours) > 0 ? Number(m.laborHours) : null)
                 return (
                   <Card key={m.id} className="p-4">
                     <div className="space-y-2">
                       {/* Header */}
-                      <div className="flex items-start justify-between gap-2">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
                         <p className="text-sm font-medium">{m.description}</p>
-                        <div className="flex items-center gap-2 flex-shrink-0">
-                          {m.quote && (
-                            <Badge variant="outline" className="text-xs">
-                              {getQuoteStatusLabel(m.quote.status)}
+                        <div className="flex flex-wrap items-center gap-2 ml-auto">
+                          {m.type && (
+                            <Badge variant="secondary" className="text-xs">
+                              {getMaintenanceTypeLabel(m.type)}
                             </Badge>
                           )}
+                          <JobStatusBadge status={m.status} quoteStatus={m.quote?.status} />
                           <span className="text-xs text-muted-foreground">{formatDate(m.date)}</span>
                         </div>
                       </div>
@@ -187,9 +202,9 @@ export default async function VeiculoDetailPage({ params }: { params: Promise<{ 
 
                       {/* Footer */}
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground border-t pt-2">
-                        {m.mileage && (
+                        {!!m.mileage && (
                           <span className="flex items-center gap-1">
-                            <Gauge className="h-3 w-3" />{m.mileage.toLocaleString("pt-PT")} km
+                            <Gauge className="h-3 w-3" />{formatUsage(m.mileage, vehicle.kind)}
                           </span>
                         )}
                         {displayHours != null && (
@@ -200,11 +215,18 @@ export default async function VeiculoDetailPage({ params }: { params: Promise<{ 
                             <User className="h-3 w-3" />{m.technician.name}
                           </span>
                         )}
-                        {m.quote && (
-                          <Link href={`/orcamentos/${m.quote.id}`} className="flex items-center gap-1 text-primary hover:underline ml-auto">
-                            <FileText className="h-3 w-3" />{m.quote.number}
+                        <NextServiceInfo next={m} currentMileage={null} kind={vehicle.kind} />
+                        <span className="flex items-center gap-2 ml-auto">
+                          {m.quote && (
+                            <Link href={`/orcamentos/${m.quote.id}`} className="flex items-center gap-1 text-primary hover:underline">
+                              <FileText className="h-3 w-3" />{m.quote.number}
+                            </Link>
+                          )}
+                          <Link href={`/manutencoes/${m.id}`} className="text-primary hover:underline">
+                            Folha de serviço
                           </Link>
-                        )}
+                          <MaintenanceStatusButton id={m.id} completed={m.status === "COMPLETED"} />
+                        </span>
                       </div>
                     </div>
                   </Card>

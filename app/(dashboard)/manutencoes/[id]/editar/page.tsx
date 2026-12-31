@@ -6,6 +6,8 @@ import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { MaintenanceForm } from "@/components/manutencoes/maintenance-form"
 import type { Metadata } from "next"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { PartsRequest } from "@/components/pecas/parts-request"
 
 export const metadata: Metadata = { title: "Editar Manutenção" }
 
@@ -19,12 +21,15 @@ export default async function EditarManutencaoPage({
 
   const { id } = await params
 
-  const record = await db.maintenanceRecord.findUnique({ where: { id } })
+  const record = await db.maintenanceRecord.findUnique({
+    where: { id },
+    include: { partsRequestItems: { orderBy: { createdAt: "asc" } } },
+  })
   if (!record) notFound()
 
   const [customers, vehicles, technicians, quotes] = await Promise.all([
-    db.customer.findMany({ select: { id: true, name: true }, where: { status: "ACTIVE" }, orderBy: { name: "asc" } }),
-    db.vehicle.findMany({ select: { id: true, plate: true, brand: true, model: true, customerId: true }, orderBy: { plate: "asc" } }),
+    db.customer.findMany({ select: { id: true, name: true, phone: true }, where: { status: "ACTIVE" }, orderBy: { name: "asc" } }),
+    db.vehicle.findMany({ select: { id: true, plate: true, brand: true, model: true, customerId: true, mileage: true, kind: true }, orderBy: { plate: "asc" } }),
     db.user.findMany({ select: { id: true, name: true }, where: { role: { in: ["ADMIN", "MECHANIC"] } }, orderBy: { name: "asc" } }),
     db.quote.findMany({
       select: { id: true, number: true, customerId: true, vehicleId: true },
@@ -43,7 +48,7 @@ export default async function EditarManutencaoPage({
     <div className="p-4 lg:p-6 space-y-4 max-w-2xl">
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="icon-sm" asChild>
-          <Link href="/manutencoes"><ArrowLeft className="h-4 w-4" /></Link>
+          <Link href={`/manutencoes/${id}`}><ArrowLeft className="h-4 w-4" /></Link>
         </Button>
         <div>
           <h1 className="text-xl font-bold">Editar Manutenção</h1>
@@ -66,8 +71,29 @@ export default async function EditarManutencaoPage({
           technicianId: record.technicianId,
           quoteId: record.quoteId,
           notes: record.notes,
+          type: record.type,
+          nextServiceDate: record.nextServiceDate,
+          nextServiceMileage: record.nextServiceMileage,
         }}
       />
+      <Card>
+        <CardHeader><CardTitle className="text-base">Pedido de Peças</CardTitle></CardHeader>
+        <CardContent>
+          <PartsRequest
+            maintenanceId={record.id}
+            vehicleId={record.vehicleId}
+            type={record.type}
+            quoteId={record.quoteId}
+            items={record.partsRequestItems.map((item) => ({
+              id: item.id,
+              description: item.description,
+              reference: item.reference,
+              quantity: Number(item.quantity),
+              purchased: item.purchased,
+            }))}
+          />
+        </CardContent>
+      </Card>
     </div>
   )
 }

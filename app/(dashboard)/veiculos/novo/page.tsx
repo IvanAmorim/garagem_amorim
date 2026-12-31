@@ -20,7 +20,7 @@ export default async function NovoVeiculoPage({
   const { customerId } = await searchParams
 
   const customers = await db.customer.findMany({
-    select: { id: true, name: true },
+    select: { id: true, name: true, phone: true },
     where: { status: "ACTIVE" },
     orderBy: { name: "asc" },
   })

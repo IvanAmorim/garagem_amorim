@@ -1,5 +1,7 @@
 "use client"
 
+import { CustomerPicker } from "@/components/seletores/customer-picker"
+import { VehiclePicker } from "@/components/seletores/vehicle-picker"
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { useForm } from "react-hook-form"
@@ -18,7 +20,7 @@ import { toast } from "@/hooks/use-toast"
 import { formatCurrency } from "@/lib/utils"
 
 interface QuoteFormProps {
-  customers: { id: string; name: string }[]
+  customers: { id: string; name: string; phone?: string | null }[]
   vehicles: { id: string; plate: string; brand: string; model: string; customerId: string }[]
   defaultCustomerId?: string
   defaultVehicleId?: string
@@ -38,12 +40,12 @@ export function QuoteForm({
   const [isPending, startTransition] = useTransition()
   const [selectedCustomerId, setSelectedCustomerId] = useState(defaultCustomerId ?? "")
 
-  const filteredVehicles = vehicles.filter((v) => !selectedCustomerId || v.customerId === selectedCustomerId)
 
   const {
     register,
     handleSubmit,
     setValue,
+    watch,
     formState: { errors },
   } = useForm<QuoteInput>({
     resolver: zodResolver(quoteSchema) as never,
@@ -77,41 +79,27 @@ export function QuoteForm({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Cliente *</Label>
-              <Select
-                defaultValue={defaultCustomerId ?? ""}
-                onValueChange={(v) => {
-                  setValue("customerId", v)
+              <CustomerPicker
+                customers={customers}
+                value={selectedCustomerId}
+                onChange={(v) => {
+                  setValue("customerId", v, { shouldValidate: true })
                   setSelectedCustomerId(v)
                   setValue("vehicleId", "")
                 }}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Selecionar cliente" />
-                </SelectTrigger>
-                <SelectContent>
-                  {customers.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              />
               {errors.customerId && <p className="text-xs text-destructive">{errors.customerId.message}</p>}
             </div>
 
             <div className="space-y-2">
               <Label>Veículo</Label>
-              <Select
-                defaultValue={defaultVehicleId ?? ""}
-                onValueChange={(v) => setValue("vehicleId", v)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Selecionar veículo (opcional)" />
-                </SelectTrigger>
-                <SelectContent>
-                  {filteredVehicles.map((v) => (
-                    <SelectItem key={v.id} value={v.id}>
-                      {v.plate} - {v.brand} {v.model}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <VehiclePicker
+                vehicles={vehicles}
+                customerId={selectedCustomerId}
+                value={watch("vehicleId") ?? ""}
+                placeholder="Selecionar veículo (opcional)"
+                onChange={(v) => setValue("vehicleId", v)}
+              />
             </div>
 
             <div className="space-y-2">

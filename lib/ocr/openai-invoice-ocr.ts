@@ -1,15 +1,27 @@
 import OpenAI from "openai"
 import { z } from "zod"
+import type { AtQrData } from "./at-qr"
+import {
+  checkItem,
+  checkTotals,
+  countProblems,
+  parseNum,
+  type DocumentTotals,
+  type OcrItem,
+  type TotalsCheck,
+} from "./invoice-checks"
 
 // Criado no primeiro uso: o build não deve depender da chave.
 let openaiClient: OpenAI | undefined
 function getOpenAI() {
-  openaiClient ??= new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  openaiClient ??= new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 45_000, maxRetries: 1 })
   return openaiClient
 }
 
-// The model returns raw strings exactly as visible in the document.
-// TypeScript then parses them — no decimal-format ambiguity.
+const DOCUMENT_TYPES = ["FATURA", "FATURA_RECIBO", "GUIA", "GUIA_SEPARACAO", "GUIA_TRANSPORTE", "OUTRO"] as const
+
+// O modelo devolve o texto das células tal como está impresso; os números são
+// convertidos e conferidos em invoice-checks, sem ambiguidade de formato decimal.
 const rawItemSchema = z.object({
   description: z.string(),
   reference: z.string().nullable(),
@@ -25,226 +37,205 @@ const rawOcrSchema = z.object({
   supplierNif: z.string().nullable(),
   documentNumber: z.string().nullable(),
   documentDate: z.string().nullable(),
-  documentType: z.enum([
-    "FATURA",
-    "FATURA_RECIBO",
-    "GUIA",
-    "GUIA_SEPARACAO",
-    "GUIA_TRANSPORTE",
-    "OUTRO",
-  ]),
+  documentType: z.enum(DOCUMENT_TYPES),
+  netTotalRaw: z.string().nullable(),
+  ecoValueRaw: z.string().nullable(),
+  grossTotalRaw: z.string().nullable(),
   items: z.array(rawItemSchema),
 })
 
-export type OcrItem = {
-  description: string
-  reference: string | null
-  quantity: number
-  unitPriceBeforeDiscount: number
-  supplierDiscountPct: number
-  purchaseUnitPrice: number
-  taxRate: number
-  lineTotalBeforeDiscount: number
-  lineTotalAfterDiscount: number
-  needsReview: boolean
-  reviewReason: string | null
-}
+type RawOcr = z.infer<typeof rawOcrSchema>
 
-export type InvoiceOcrResult = {
+export type { OcrItem }
+
+export interface InvoiceOcrResult {
   supplierName: string | null
   supplierNif: string | null
   documentNumber: string | null
   documentDate: string | null
-  documentType: z.infer<typeof rawOcrSchema>["documentType"]
+  documentType: RawOcr["documentType"]
   items: OcrItem[]
+  totals: TotalsCheck
+  // Para comparar modelos: quanto custou chegar a este resultado.
+  usage: { model: string; readings: number; inputTokens: number; outputTokens: number }
 }
 
-/**
- * Parse Portuguese decimal format to a JS number.
- * "1,00" → 1   |  "52,866" → 52.866  |  "1.234,56" → 1234.56  |  "31,72" → 31.72
- */
-function parseNum(raw: string): number {
-  if (!raw || raw.trim() === "" || raw.trim() === "-") return 0
-  const s = raw.trim()
-  // If both . and , exist: . is thousands separator, , is decimal → "1.234,56"
-  if (s.includes(".") && s.includes(",")) {
-    return parseFloat(s.replace(/\./g, "").replace(",", "."))
-  }
-  // Only comma: decimal separator → "52,866" → 52.866
-  if (s.includes(",")) {
-    return parseFloat(s.replace(",", "."))
-  }
-  // Only dot or plain integer
-  return parseFloat(s)
-}
+// Nas faturas de teste o modelo mais barato leu tudo certo. Quando as contas não
+// batem, a segunda leitura é feita por um modelo mais forte.
+export const DEFAULT_OCR_MODEL = "gpt-6-luna"
+export const DEFAULT_OCR_REVIEW_MODEL = "gpt-6.2-sol"
 
 const PROMPT = `
-You are extracting data from a Portuguese auto-parts supplier document (Guia de Separação, Fatura, etc).
+You are extracting data from a document issued by a Portuguese auto-parts supplier
+(fatura, fatura-recibo, guia de separação, guia de transporte or guia de remessa).
+Layouts differ between suppliers: identify each column by its meaning, not by position.
 
-CRITICAL — return ONLY the JSON described below. No extra text.
+Return ONLY the JSON described by the schema.
 
-For every numeric field, copy the EXACT string visible in the document — do NOT convert, do NOT remove commas, do NOT do arithmetic. Examples of valid raw values: "1,00", "52,866", "31,72", "40", "23", "0".
+For every numeric field copy the EXACT text printed in the cell. Do NOT convert,
+do NOT remove commas, do NOT do arithmetic. Valid raw values: "1,00", "52,866", "31,72", "40", "0".
 
-COLUMN MAPPING (use ONLY these columns — do not mix values between columns):
-  quantityRaw       ← column "Quant."      (copy the cell as-is, e.g. "1,00" "2,00")
-  unitPriceRaw      ← column "Prec Unit."  (copy the cell as-is, e.g. "52,866")
-  discountRaw       ← column "Desc"        (percentage as-is, e.g. "40" or "0" if empty)
-  taxRateRaw        ← column "Iva"         (e.g. "23" — use "23" if not visible)
-  lineTotalRaw      ← column "Valor Liq."  (copy the cell as-is, e.g. "31,72")
+LINES — one item per row of the products table, each value from that row only:
+  description   ← product description
+  reference     ← supplier article code / reference ("Ref", "Artigo", "Código"); null if the row has none
+  quantityRaw   ← quantity ("Quant.", "Qtd", "Qt")
+  unitPriceRaw  ← unit list price before discount ("Preço Unit.", "Prec Unit.", "P. Unit.", "PVP")
+  discountRaw   ← discount PERCENTAGE ("Desc", "Dto", "%"); "0" when the cell is empty
+  taxRateRaw    ← VAT rate ("IVA", "Taxa"); "" when the row does not show it
+  lineTotalRaw  ← total of the row after discount ("Valor Líq.", "Total", "Valor")
 
-HEADER:
-  documentNumber ← field "Número"
-  documentDate   ← field "Data" in YYYY-MM-DD format
-  supplierName   ← company name of the supplier (NOT "Atendido por" / attendant name)
-  documentType:
-    GUIA_SEPARACAO  if title contains "GUIA" and "SEPARAÇÃO"
-    GUIA_TRANSPORTE if title contains "GUIA" and "TRANSPORTE"
-    GUIA            if title contains "GUIA" only
-    FATURA_RECIBO   if title contains "FATURA-RECIBO"
-    FATURA          if title contains "FATURA"
-    OUTRO           otherwise
+HEADER AND FOOTER:
+  documentNumber ← document number, with its series, as printed
+  documentDate   ← document date as YYYY-MM-DD
+  supplierName   ← company that issued the document (not the attendant, not the customer)
+  supplierNif    ← tax number (NIF / contribuinte) of the issuing company, digits only
+  netTotalRaw    ← document total after discounts and WITHOUT VAT ("Valor Líquido", "Total Líquido", "Base");
+                   never "Valor Ilíquido", which is the amount before discounts; null if not printed
+  ecoValueRaw    ← "EcoValor" / "Ecotaxa" amount printed separately in the footer; null if not printed
+  grossTotalRaw  ← document total WITH VAT ("Total", "Total a Pagar", "Total Documento"); null if not printed
+  documentType   ← GUIA_SEPARACAO, GUIA_TRANSPORTE, GUIA, FATURA_RECIBO or FATURA from the title; OUTRO otherwise
 
 RULES:
-  - Include ALL product lines from the table.
-  - Exclude lines that are totals, shipping, administrative fees, or have no part reference.
-  - Do NOT compute anything — copy raw strings only.
-  - Do NOT put a price value in discountRaw — it must be a percentage (e.g. "40", not "21,146").
-  - Do NOT copy the same value from lineTotalRaw into unitPriceRaw.
+  - Include EVERY charged row of the table, including ecovalor / ecotaxa and shipping rows:
+    the rows must add up to the document total.
+  - Do not include subtotal, total, VAT summary or payment rows as items.
+  - Never copy a value from a neighbouring row or column. If a cell is unreadable, return "".
+  - discountRaw is a percentage, never a price. unitPriceRaw is never the row total.
 `.trim()
 
-function validateAndFixItem(
-  raw: z.infer<typeof rawItemSchema>,
-  index: number
-): OcrItem {
-  const reasons: string[] = []
-
-  const quantity = parseNum(raw.quantityRaw)
-  const unitPriceBeforeDiscount = parseNum(raw.unitPriceRaw)
-  const supplierDiscountPct = parseNum(raw.discountRaw)
-  const taxRate = parseNum(raw.taxRateRaw) || 23
-  const lineTotalAfterDiscount = parseNum(raw.lineTotalRaw)
-
-  // Derive purchaseUnitPrice from the total (most reliable cell)
-  const purchaseUnitPrice = quantity > 0 ? lineTotalAfterDiscount / quantity : unitPriceBeforeDiscount
-
-  // Cross-check with discount: expected = unitPrice * (1 - discount/100)
-  if (supplierDiscountPct > 0 && unitPriceBeforeDiscount > 0) {
-    const expectedFromDiscount = unitPriceBeforeDiscount * (1 - supplierDiscountPct / 100)
-    if (Math.abs(purchaseUnitPrice - expectedFromDiscount) > 0.02) {
-      reasons.push(
-        `Custo calculado ${purchaseUnitPrice.toFixed(3)} vs esperado por desconto ${expectedFromDiscount.toFixed(3)}`
-      )
-    }
-  }
-
-  const lineTotalBeforeDiscount = quantity * unitPriceBeforeDiscount
-
-  // Suspicious: quantity > 20 for a parts invoice
-  if (quantity > 20) {
-    reasons.push(`Qtd suspeita: ${quantity} (raw: "${raw.quantityRaw}") — confirmar`)
-  }
-
-  // Suspicious: quantity = 0 (parse failed)
-  if (quantity === 0) {
-    reasons.push(`Qtd = 0 (raw: "${raw.quantityRaw}") — parse falhou`)
-  }
-
-  // Suspicious: purchaseUnitPrice > unitPriceBeforeDiscount with a discount
-  if (supplierDiscountPct > 0 && purchaseUnitPrice > unitPriceBeforeDiscount * 1.001) {
-    reasons.push(
-      `Custo ${purchaseUnitPrice.toFixed(3)} > lista ${unitPriceBeforeDiscount} com desc ${supplierDiscountPct}%`
-    )
-  }
-
-  // Suspicious: discount percentage looks like it might actually be a price (> 100)
-  if (supplierDiscountPct > 100) {
-    reasons.push(`Desc ${supplierDiscountPct}% > 100 — pode ter sido lido da coluna errada (raw: "${raw.discountRaw}")`)
-  }
-
-  return {
-    description: raw.description,
-    reference: raw.reference,
-    quantity,
-    unitPriceBeforeDiscount,
-    supplierDiscountPct,
-    purchaseUnitPrice,
-    taxRate,
-    lineTotalBeforeDiscount,
-    lineTotalAfterDiscount,
-    needsReview: reasons.length > 0,
-    reviewReason: reasons.length > 0 ? `[linha ${index + 1}] ${reasons.join(" | ")}` : null,
-  }
+const SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    supplierName: { type: ["string", "null"] },
+    supplierNif: { type: ["string", "null"] },
+    documentNumber: { type: ["string", "null"] },
+    documentDate: { type: ["string", "null"] },
+    documentType: { type: "string", enum: [...DOCUMENT_TYPES] },
+    netTotalRaw: { type: ["string", "null"] },
+    ecoValueRaw: { type: ["string", "null"] },
+    grossTotalRaw: { type: ["string", "null"] },
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          description: { type: "string" },
+          reference: { type: ["string", "null"] },
+          quantityRaw: { type: "string" },
+          unitPriceRaw: { type: "string" },
+          discountRaw: { type: "string" },
+          taxRateRaw: { type: "string" },
+          lineTotalRaw: { type: "string" },
+        },
+        required: ["description", "reference", "quantityRaw", "unitPriceRaw", "discountRaw", "taxRateRaw", "lineTotalRaw"],
+      },
+    },
+  },
+  required: [
+    "supplierName",
+    "supplierNif",
+    "documentNumber",
+    "documentDate",
+    "documentType",
+    "netTotalRaw",
+    "ecoValueRaw",
+    "grossTotalRaw",
+    "items",
+  ],
 }
 
-export async function openAiOcrExtract(buffer: Buffer, mimeType: string): Promise<InvoiceOcrResult> {
-  if (!process.env.OPENAI_API_KEY) {
-    throw new Error("OPENAI_API_KEY não configurada")
-  }
+interface Usage {
+  readings: number
+  inputTokens: number
+  outputTokens: number
+}
 
-  const base64 = buffer.toString("base64")
-
+async function readDocument(model: string, imageUrl: string, usage: Usage, feedback?: string): Promise<RawOcr> {
   const response = await getOpenAI().responses.create({
-    // gpt-4o é desligado pela OpenAI a 14/01/2027.
-    model: process.env.OPENAI_OCR_MODEL || "gpt-6-luna",
+    model,
     input: [
       {
         role: "user",
         content: [
-          { type: "input_text", text: PROMPT },
-          {
-            type: "input_image",
-            image_url: `data:${mimeType};base64,${base64}`,
-            detail: "high",
-          },
+          { type: "input_text", text: feedback ? `${PROMPT}\n\n${feedback}` : PROMPT },
+          { type: "input_image", image_url: imageUrl, detail: "high" },
         ],
       },
     ],
-    text: {
-      format: {
-        type: "json_schema",
-        name: "invoice_ocr",
-        strict: true,
-        schema: {
-          type: "object",
-          additionalProperties: false,
-          properties: {
-            supplierName: { type: ["string", "null"] },
-            supplierNif: { type: ["string", "null"] },
-            documentNumber: { type: ["string", "null"] },
-            documentDate: { type: ["string", "null"] },
-            documentType: {
-              type: "string",
-              enum: ["FATURA", "FATURA_RECIBO", "GUIA", "GUIA_SEPARACAO", "GUIA_TRANSPORTE", "OUTRO"],
-            },
-            items: {
-              type: "array",
-              items: {
-                type: "object",
-                additionalProperties: false,
-                properties: {
-                  description: { type: "string" },
-                  reference: { type: ["string", "null"] },
-                  quantityRaw: { type: "string" },
-                  unitPriceRaw: { type: "string" },
-                  discountRaw: { type: "string" },
-                  taxRateRaw: { type: "string" },
-                  lineTotalRaw: { type: "string" },
-                },
-                required: ["description", "reference", "quantityRaw", "unitPriceRaw", "discountRaw", "taxRateRaw", "lineTotalRaw"],
-              },
-            },
-          },
-          required: ["supplierName", "supplierNif", "documentNumber", "documentDate", "documentType", "items"],
-        },
-      },
-    },
+    text: { format: { type: "json_schema", name: "invoice_ocr", strict: true, schema: SCHEMA } },
   })
+  usage.readings += 1
+  usage.inputTokens += response.usage?.input_tokens ?? 0
+  usage.outputTokens += response.usage?.output_tokens ?? 0
+  return rawOcrSchema.parse(JSON.parse(response.output_text))
+}
 
-  const json = JSON.parse(response.output_text)
-  const parsed = rawOcrSchema.parse(json)
+interface Reading {
+  raw: RawOcr
+  items: OcrItem[]
+  totals: TotalsCheck
+}
+
+// Com QR os totais são exatos; sem QR (guias de separação) usam-se os que o
+// documento imprime no rodapé, se os tiver.
+function evaluate(raw: RawOcr, qr: AtQrData | null): Reading {
+  const items = raw.items.map(checkItem)
+  const expected: DocumentTotals = qr
+    ? { netTotal: qr.netTotal, ecoValue: null, grossTotal: qr.grossTotal, source: "QR" }
+    : {
+        netTotal: parseNum(raw.netTotalRaw),
+        ecoValue: parseNum(raw.ecoValueRaw),
+        grossTotal: parseNum(raw.grossTotalRaw),
+        source: "DOCUMENTO",
+      }
+  return { raw, items, totals: checkTotals(items, expected) }
+}
+
+function describeProblems(reading: Reading): string {
+  const lines = reading.items.filter((item) => item.reviewReason).map((item) => `- ${item.reviewReason}`)
+  if (reading.totals.note) lines.push(`- ${reading.totals.note}`)
+  return [
+    "A previous reading of this same image failed these arithmetic checks:",
+    ...lines,
+    "Read the table again, row by row, paying attention to these rows, to rows that may have been skipped and to values taken from the wrong column.",
+  ].join("\n")
+}
+
+export async function openAiOcrExtract(
+  buffer: Buffer,
+  mimeType: string,
+  qr: AtQrData | null = null,
+  model: string = process.env.OPENAI_OCR_MODEL || DEFAULT_OCR_MODEL,
+  reviewModel: string = process.env.OPENAI_OCR_REVIEW_MODEL || DEFAULT_OCR_REVIEW_MODEL
+): Promise<InvoiceOcrResult> {
+  if (!process.env.OPENAI_API_KEY) {
+    throw new Error("OPENAI_API_KEY não configurada")
+  }
+
+  const imageUrl = `data:${mimeType};base64,${buffer.toString("base64")}`
+  const usage: Usage = { readings: 0, inputTokens: 0, outputTokens: 0 }
+  let best = evaluate(await readDocument(model, imageUrl, usage), qr)
+
+  // Segunda leitura só quando as contas não batem, e fica a que tiver menos problemas.
+  if (countProblems(best.items, best.totals) > 0) {
+    try {
+      const second = evaluate(await readDocument(reviewModel, imageUrl, usage, describeProblems(best)), qr)
+      if (countProblems(second.items, second.totals) < countProblems(best.items, best.totals)) best = second
+    } catch (error) {
+      console.error("OCR: segunda leitura falhou, fica a primeira", error)
+    }
+  }
 
   return {
-    ...parsed,
-    items: parsed.items.map((item, i) => validateAndFixItem(item, i)),
+    supplierName: best.raw.supplierName,
+    supplierNif: qr?.supplierNif ?? best.raw.supplierNif?.replace(/\D/g, "") ?? null,
+    documentNumber: qr?.documentNumber ?? best.raw.documentNumber,
+    documentDate: qr?.documentDate ?? best.raw.documentDate,
+    documentType: best.raw.documentType,
+    items: best.items,
+    totals: best.totals,
+    usage: { model, ...usage },
   }
 }
