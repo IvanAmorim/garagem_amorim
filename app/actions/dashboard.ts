@@ -51,8 +51,9 @@ export async function getDashboardStats(): Promise<DashboardStats> {
       },
     }),
     db.maintenanceRecord.findMany({
-      take: 5,
-      orderBy: { date: "desc" },
+      where: { status: "OPEN" },
+      take: 8,
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
       include: {
         customer: { select: { id: true, name: true } },
         vehicle: { select: { id: true, plate: true, brand: true, model: true } },

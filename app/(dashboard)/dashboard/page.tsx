@@ -71,6 +71,63 @@ export default async function DashboardPage() {
         <p className="text-sm text-muted-foreground">Visão geral da oficina</p>
       </div>
 
+      {/* Open maintenance: one click to the service sheet */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-base">Manutenções em Execução</CardTitle>
+            <Link href="/manutencoes" className="text-sm text-primary hover:underline">
+              Ver todas
+            </Link>
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          {stats.recentMaintenance.length === 0 ? (
+            <div className="p-6 text-center text-sm text-muted-foreground">
+              Sem manutenções em execução
+            </div>
+          ) : (
+            <div className="divide-y">
+              {stats.recentMaintenance.map((record) => (
+                <Link
+                  key={record.id}
+                  href={`/manutencoes/${record.id}`}
+                  className="flex items-start gap-3 p-4 hover:bg-muted/50 transition-colors"
+                >
+                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center mt-0.5">
+                    <Wrench className="h-4 w-4 text-primary" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-medium truncate">{record.customer.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {record.vehicle.brand} {record.vehicle.model} · {record.vehicle.plate}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
+                          {record.description}
+                        </p>
+                      </div>
+                      <div className="flex flex-col items-end gap-1 flex-shrink-0">
+                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <Calendar className="h-3 w-3" />
+                          {formatDate(record.date)}
+                        </div>
+                        {record.quote && (
+                          <Badge variant="outline" className="text-xs">
+                            {record.quote.number}
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       {/* KPI Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
         <KpiCard
@@ -131,58 +188,6 @@ export default async function DashboardPage() {
         />
       </div>
 
-      {/* Recent Maintenance */}
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-base">Últimas Manutenções</CardTitle>
-            <Link href="/manutencoes" className="text-sm text-primary hover:underline">
-              Ver todas
-            </Link>
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          {stats.recentMaintenance.length === 0 ? (
-            <div className="p-6 text-center text-sm text-muted-foreground">
-              Sem manutenções registadas
-            </div>
-          ) : (
-            <div className="divide-y">
-              {stats.recentMaintenance.map((record) => (
-                <div key={record.id} className="flex items-start gap-3 p-4">
-                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center mt-0.5">
-                    <Wrench className="h-4 w-4 text-primary" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-medium truncate">{record.customer.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {record.vehicle.brand} {record.vehicle.model} · {record.vehicle.plate}
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
-                          {record.description}
-                        </p>
-                      </div>
-                      <div className="flex flex-col items-end gap-1 flex-shrink-0">
-                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                          <Calendar className="h-3 w-3" />
-                          {formatDate(record.date)}
-                        </div>
-                        {record.quote && (
-                          <Badge variant="outline" className="text-xs">
-                            {record.quote.number}
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
     </div>
   )
 }
