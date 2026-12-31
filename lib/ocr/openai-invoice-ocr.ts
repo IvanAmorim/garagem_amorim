@@ -56,7 +56,12 @@ export interface InvoiceOcrResult {
   documentType: RawOcr["documentType"]
   items: OcrItem[]
   totals: TotalsCheck
+  // Para comparar modelos: quanto custou chegar a este resultado.
+  usage: { model: string; readings: number; inputTokens: number; outputTokens: number }
 }
+
+// gpt-4o é desligado pela OpenAI a 14/01/2027; além disso reduzia a imagem a 768 px.
+export const DEFAULT_OCR_MODEL = "gpt-6.2-sol"
 
 const PROMPT = `
 You are extracting data from a document issued by a Portuguese auto-parts supplier
@@ -139,9 +144,15 @@ const SCHEMA = {
   ],
 }
 
-async function readDocument(imageUrl: string, feedback?: string): Promise<RawOcr> {
+interface Usage {
+  readings: number
+  inputTokens: number
+  outputTokens: number
+}
+
+async function readDocument(model: string, imageUrl: string, usage: Usage, feedback?: string): Promise<RawOcr> {
   const response = await getOpenAI().responses.create({
-    model: process.env.OPENAI_OCR_MODEL || "gpt-4o",
+    model,
     input: [
       {
         role: "user",
@@ -153,6 +164,9 @@ async function readDocument(imageUrl: string, feedback?: string): Promise<RawOcr
     ],
     text: { format: { type: "json_schema", name: "invoice_ocr", strict: true, schema: SCHEMA } },
   })
+  usage.readings += 1
+  usage.inputTokens += response.usage?.input_tokens ?? 0
+  usage.outputTokens += response.usage?.output_tokens ?? 0
   return rawOcrSchema.parse(JSON.parse(response.output_text))
 }
 
@@ -190,19 +204,21 @@ function describeProblems(reading: Reading): string {
 export async function openAiOcrExtract(
   buffer: Buffer,
   mimeType: string,
-  qr: AtQrData | null = null
+  qr: AtQrData | null = null,
+  model: string = process.env.OPENAI_OCR_MODEL || DEFAULT_OCR_MODEL
 ): Promise<InvoiceOcrResult> {
   if (!process.env.OPENAI_API_KEY) {
     throw new Error("OPENAI_API_KEY não configurada")
   }
 
   const imageUrl = `data:${mimeType};base64,${buffer.toString("base64")}`
-  let best = evaluate(await readDocument(imageUrl), qr)
+  const usage: Usage = { readings: 0, inputTokens: 0, outputTokens: 0 }
+  let best = evaluate(await readDocument(model, imageUrl, usage), qr)
 
   // Segunda leitura só quando as contas não batem, e fica a que tiver menos problemas.
   if (countProblems(best.items, best.totals) > 0) {
     try {
-      const second = evaluate(await readDocument(imageUrl, describeProblems(best)), qr)
+      const second = evaluate(await readDocument(model, imageUrl, usage, describeProblems(best)), qr)
       if (countProblems(second.items, second.totals) < countProblems(best.items, best.totals)) best = second
     } catch (error) {
       console.error("OCR: segunda leitura falhou, fica a primeira", error)
@@ -217,5 +233,6 @@ export async function openAiOcrExtract(
     documentType: best.raw.documentType,
     items: best.items,
     totals: best.totals,
+    usage: { model, ...usage },
   }
 }
