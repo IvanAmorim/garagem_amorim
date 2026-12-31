@@ -4,6 +4,7 @@
    Sem rede a navegação tem de ser um pedido de página inteiro, para o service
    worker responder com esta app; o <Link> pediria dados que não existem. */
 
+import { randomId } from "@/lib/uuid"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { ArrowLeft, CheckCircle2, RefreshCw, WifiOff, Wrench } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -160,7 +161,7 @@ function JobSheet({
 
   const addPart = (part: NewPart) => {
     const added = {
-      id: crypto.randomUUID(),
+      id: randomId(),
       description: part.description,
       reference: part.reference || null,
       quantity: part.quantity,

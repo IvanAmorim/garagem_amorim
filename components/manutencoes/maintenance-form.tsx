@@ -1,5 +1,6 @@
 "use client"
 
+import { randomId } from "@/lib/uuid"
 import { CustomerPicker } from "@/components/seletores/customer-picker"
 import { VehiclePicker } from "@/components/seletores/vehicle-picker"
 import { useEffect, useTransition, useState } from "react"
@@ -152,7 +153,7 @@ export function MaintenanceForm({
   }, [recurring, date, mileage, serviceInterval, nextEdited, setValue])
 
   const addParts = (added: NewPart[]) =>
-    setParts((list) => [...list, ...added.map((part) => ({ ...part, key: crypto.randomUUID() }))])
+    setParts((list) => [...list, ...added.map((part) => ({ ...part, key: randomId() }))])
 
   const selectType = (type: MaintenanceTypeValue) => {
     const current = getValues("description")?.trim() ?? ""
