@@ -89,18 +89,20 @@ export default async function DashboardPage() {
           ) : (
             <div className="divide-y">
               {stats.recentMaintenance.map((record) => (
-                <Link
-                  key={record.id}
-                  href={`/manutencoes/${record.id}`}
-                  className="flex items-start gap-3 p-4 hover:bg-muted/50 transition-colors"
-                >
+                <div key={record.id} className="relative flex items-start gap-3 p-4 hover:bg-muted/50 transition-colors">
                   <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center mt-0.5">
                     <Wrench className="h-4 w-4 text-primary" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-sm font-medium truncate">{record.customer.name}</p>
+                        {/* A ligação cobre o cartão todo; o orçamento fica por cima dela. */}
+                        <Link
+                          href={`/manutencoes/${record.id}`}
+                          className="text-sm font-medium truncate block after:absolute after:inset-0"
+                        >
+                          {record.customer.name}
+                        </Link>
                         <p className="text-xs text-muted-foreground">
                           {record.vehicle.brand} {record.vehicle.model} · {record.vehicle.plate}
                         </p>
@@ -114,14 +116,16 @@ export default async function DashboardPage() {
                           {formatDate(record.date)}
                         </div>
                         {record.quote && (
-                          <Badge variant="outline" className="text-xs">
-                            {record.quote.number}
-                          </Badge>
+                          <Link href={`/orcamentos/${record.quote.id}`} className="relative z-10">
+                            <Badge variant="outline" className="text-xs hover:border-primary hover:text-primary">
+                              {record.quote.number}
+                            </Badge>
+                          </Link>
                         )}
                       </div>
                     </div>
                   </div>
-                </Link>
+                </div>
               ))}
             </div>
           )}
