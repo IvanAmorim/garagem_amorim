@@ -51,7 +51,7 @@ export function InstallPrompt() {
   }
 
   return (
-    <div className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-sm items-center gap-3 rounded-xl border bg-background p-3 shadow-lg lg:bottom-6">
+    <div className="fixed inset-x-4 bottom-[calc(8.5rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-sm items-center gap-3 rounded-xl border bg-background p-3 shadow-lg lg:bottom-6">
       <Download className="h-4 w-4 shrink-0 text-muted-foreground" />
       <p className="flex-1 text-sm">Instale a app no telemóvel para trabalhar também sem rede.</p>
       <Button size="sm" onClick={install}>Instalar</Button>

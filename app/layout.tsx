@@ -20,7 +20,9 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Garagem Amorim", statusBarStyle: "default" },
 }
 
-export const viewport: Viewport = { themeColor: "#1e3a5f" }
+// resizes-content: com o teclado aberto a página encolhe, e os botões no fundo dos
+// diálogos (por exemplo "Enviar") não ficam escondidos atrás dele.
+export const viewport: Viewport = { themeColor: "#1e3a5f", interactiveWidget: "resizes-content" }
 
 export default function RootLayout({
   children,
