@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, useTransition } from "react"
 import { usePathname } from "next/navigation"
-import imageCompression from "browser-image-compression"
 import { ImagePlus, Lightbulb, Loader2, Send, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -27,6 +26,8 @@ interface Screenshot {
 }
 
 async function compressScreenshot(file: File): Promise<File> {
+  // Carregada só quando há uma captura: o botão está em todas as páginas.
+  const { default: imageCompression } = await import("browser-image-compression")
   const compressed = await imageCompression(file, {
     maxSizeMB: (SUGGESTION_MAX_SCREENSHOT_BYTES / (1024 * 1024)) * 0.8,
     maxWidthOrHeight: 1600,
