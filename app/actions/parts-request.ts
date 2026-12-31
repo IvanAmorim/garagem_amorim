@@ -63,6 +63,13 @@ export async function removePartsRequestItem(id: string): Promise<ActionResult> 
   return { success: true, data: undefined }
 }
 
+export async function deletePartsRequest(maintenanceRecordId: string): Promise<ActionResult> {
+  await requireAuth()
+  const { count } = await db.partsRequestItem.deleteMany({ where: { maintenanceRecordId } })
+  if (count > 0) await touchMaintenance(maintenanceRecordId)
+  return { success: true, data: undefined }
+}
+
 // Manutenções em aberto que têm pedido de peças. `includeId` junta uma que ainda
 // não tem peças, para se poder começar o pedido dela.
 export async function getOpenPartsRequests(includeId?: string) {
